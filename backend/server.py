@@ -240,6 +240,7 @@ ROUTE_MODULE_MAP = {
     "/api/config": "configuracion",
     "/api/projects": "proyectos",
     "/api/direct-projects": "proyectos_directos",
+    "/api/multiprojects": "multiproyectos",
     "/api/inventory": "inventarios",
     "/api/taller-equipos": "taller_equipos",
     "/api/new-products": "nuevos_productos",
@@ -271,6 +272,7 @@ MODULE_CATALOG_READ_GRANTS = {
     "proyectos_directos": {"clientes", "bancos", "integradores", "dispositivos", "medios_pago"},
     "cotizaciones": {"clientes", "bancos", "integradores", "dispositivos", "medios_pago"},
     "proyectos": {"clientes", "bancos", "integradores", "dispositivos"},
+    "multiproyectos": {"clientes", "bancos", "integradores", "dispositivos"},
 }
 
 
@@ -392,6 +394,8 @@ async def rbac_middleware(request: Request, call_next):
 
     # Validar: Leer + método de escritura → 403 (pero verificar special_permissions primero)
     if user_level == "read" and method in WRITE_METHODS:
+        if method == "POST" and path == "/api/multiprojects/preview":
+            return await call_next(request)
         if method == "POST" and f"{target_module}:create" in special_perms:
             logging.info(f"RBAC override: user={user.get('email')} special_permission={target_module}:create")
             return await call_next(request)
@@ -573,6 +577,8 @@ async def create_indexes():
             await resort_existing_scopes()
             from routes.clients_mass import migrate_rbac_clientes_menu
             await migrate_rbac_clientes_menu()
+            from routes.multiprojects import migrate_rbac_multiproyectos
+            await migrate_rbac_multiproyectos()
         except Exception as e:
             logging.warning(f"[startup] client brands migration failed: {e}")
 

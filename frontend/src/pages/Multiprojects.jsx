@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Link2, Search, Rocket, Loader2, Building2, Store, Tag, Users, Cpu, ChevronRight } from 'lucide-react';
 import api from '../utils/api';
+import { usePermission } from '../hooks/usePermission';
 import { Sidebar } from '../components/Sidebar';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -89,6 +90,7 @@ export const QuoteSummaries = ({ summaries, testId = 'mp-summaries' }) => (
 
 export default function Multiprojects() {
   const navigate = useNavigate();
+  const { canEdit } = usePermission('multiproyectos');
   const [level, setLevel] = useState('grupo');
   const [entities, setEntities] = useState([]);
   const [entityQ, setEntityQ] = useState('');
@@ -219,7 +221,7 @@ export default function Multiprojects() {
               {step < 3 ? (
                 <Button onClick={() => setStep(step + 1)} className="bg-indigo-600 hover:bg-indigo-700 text-white" data-testid="mp-next-btn">Siguiente paso <ChevronRight size={14} className="ml-1" /></Button>
               ) : (
-                <Button onClick={create} disabled={creating} className="bg-emerald-600 hover:bg-emerald-700 text-white" data-testid="mp-create-btn">
+                <Button onClick={create} disabled={creating || !canEdit} title={canEdit ? undefined : 'Su perfil solo tiene permiso de Consulta en Multiproyectos'} className="bg-emerald-600 hover:bg-emerald-700 text-white" data-testid="mp-create-btn">
                   {creating && <Loader2 size={14} className="mr-1 animate-spin" />}Crear Proyecto consolidado
                 </Button>
               )}

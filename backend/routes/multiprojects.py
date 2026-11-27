@@ -221,3 +221,19 @@ async def multiproject_create(body: MPRequest, authorization: Optional[str] = He
 
 async def ensure_multiproject_indexes():
     await db.raw["proyecto_cotizaciones"].create_index("cotizacion_id", unique=True)
+
+
+async def migrate_rbac_multiproyectos() -> dict:
+    """Única vez: el módulo 'Multiproyectos' hereda el nivel que cada perfil/usuario tenía en 'Proyectos'."""
+    key = "rbac_multiproyectos_v1"
+    if await db["_migrations"].find_one({"_id": key}):
+        return {"skipped": True}
+    n = 0
+    for coll in ("profiles", "users"):
+        async for d in db[coll].find({}, {"_id": 1, "permissions": 1}):
+            perms = d.get("permissions") or {}
+            if isinstance(perms, dict) and perms and "multiproyectos" not in perms:
+                await db[coll].update_one({"_id": d["_id"]}, {"$set": {"permissions.multiproyectos": perms.get("proyectos", "none")}})
+                n += 1
+    await db["_migrations"].update_one({"_id": key}, {"$set": {"applied_at": datetime.now(timezone.utc).isoformat(), "docs": n}}, upsert=True)
+    return {"docs": n}

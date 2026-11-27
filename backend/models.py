@@ -1218,6 +1218,7 @@ AVAILABLE_MODULES = [
     "integradores",
     "configuracion",
     "proyectos",
+    "multiproyectos",
     "inventarios",
     "taller_equipos",
     "nuevos_productos"

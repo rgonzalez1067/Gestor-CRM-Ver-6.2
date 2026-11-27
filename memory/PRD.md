@@ -4998,3 +4998,6 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 - 2026-11-27: Transferencia interna entre productos (admin) en Inventario: GET /admin/inventory/reclass-targets, POST /admin/inventory/item-reclass (movimientos transferencia_salida/entrada con internal_reclass=True, certificados). UI ItemReclassDialog. iteration_408.
 - 2026-11-27: Multiproyectos (/multiprojects, routes/multiprojects.py): consolida >=2 cotizaciones (Grupo/Marca/RIF) en 1 proyecto multirif, equipments_by_rif, proyecto_cotizaciones único, cotizaciones archivadas con multiproject_comment. iteration_409.
 - 2026-11-27: Multiproyectos: matriz por sucursal (por cotización), servicios/bancos unión, quote_summaries + Resumen Ejecutivo por cotización en ficha web y PDF. iteration_411.
+
+## 2026-11-27 — Multiproyectos en matriz de permisos
+- Nuevo módulo RBAC `multiproyectos` (grupo Gestión de Implementación) en perfiles y usuarios; /api/multiprojects protegido por él (Consulta: ver/previsualizar; Edición Total: crear). Migración única `rbac_multiproyectos_v1` copió el nivel de Proyectos a todos los perfiles/usuarios existentes.
