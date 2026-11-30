@@ -177,10 +177,37 @@ async def sync_repair_serials(quote: dict, items: List[dict]) -> dict:
     return result
 
 
+DIAGNOSTICOS_PREVIOS = {
+    "TAMPER": "Tamper",
+    "LECTOR_CHIP_DANADO": "Lector de Chip dañado",
+    "NO_ENCIENDE": "No enciende",
+    "REPROGRAMACION": "Reprogramación",
+    "PERDIDA_LLAVES": "Pérdida de Llaves",
+    "SE_DESCONOCE_FALLA": "Se desconoce la Falla",
+    "OTRO": "Otro",
+}
+
+
+def diagnostico_label(code: str, detalle: str = "") -> str:
+    if not code:
+        return "—"
+    if code == "OTRO":
+        return f"Otro: {detalle}".strip()
+    return DIAGNOSTICOS_PREVIOS.get(code, code)
+
+
+class RecepcionEquipo(BaseModel):
+    serial: str
+    trajo_tapa: str = ""
+    trajo_cable: str = ""
+    diagnostico_previo: str = ""
+    diagnostico_otro_detalle: str = ""
+
+
 class RecepcionModelo(BaseModel):
     model_id: str = ""
     model_name: str
-    serials: List[str] = []
+    equipos: List[RecepcionEquipo] = []
 
 
 class RecepcionRequest(BaseModel):
@@ -191,12 +218,40 @@ class RecepcionRequest(BaseModel):
     models: List[RecepcionModelo] = []
 
 
+def _validate_equipo(e: RecepcionEquipo) -> dict:
+    s = (e.serial or "").strip()
+    if e.trajo_tapa not in ("S", "N") or e.trajo_cable not in ("S", "N"):
+        raise HTTPException(400, f"Serial {s}: debe indicar S o N en Tapa y Cable")
+    if e.diagnostico_previo not in DIAGNOSTICOS_PREVIOS:
+        raise HTTPException(400, f"Serial {s}: debe seleccionar el Diagnóstico Previo")
+    detalle = (e.diagnostico_otro_detalle or "").strip()[:255]
+    if e.diagnostico_previo == "OTRO" and not detalle:
+        raise HTTPException(400, f"Serial {s}: debe especificar la falla cuando el diagnóstico es 'Otro'")
+    return {"serial": s, "trajo_tapa": e.trajo_tapa, "trajo_cable": e.trajo_cable,
+            "diagnostico_previo": e.diagnostico_previo,
+            "diagnostico_otro_detalle": detalle if e.diagnostico_previo == "OTRO" else None}
+
+
+async def _next_recepcion_numero(now: datetime) -> str:
+    key = now.strftime("%Y-%m")
+    c = await getattr(db, "raw", db)["recepcion_counters"].find_one_and_update(
+        {"_id": key}, {"$inc": {"seq": 1}}, upsert=True, return_document=True)
+    return f"REC-{key}-{int(c['seq']):04d}"
+
+
 @router.post("/taller/recepcion")
 async def recepcion_equipos(payload: RecepcionRequest, authorization: Optional[str] = Header(None)):
-    """Registra la recepción física de equipos en el Taller con estatus 'Recibido'
-    y dispara la notificación configurable 'taller_recepcion_equipos'.
-    """
+    """Registra la recepción física de equipos (estatus 'Recibido') con inspección por serial
+    (Tapa, Cable, Diagnóstico Previo), genera la Relación de Equipos Recibidos y notifica."""
     user = await get_current_user(authorization)
+    detalle_rows = []
+    for m in payload.models:
+        for e in m.equipos:
+            if (e.serial or "").strip():
+                detalle_rows.append({**_validate_equipo(e), "modelo": m.model_name, "modelo_id": m.model_id})
+    if not detalle_rows:
+        raise HTTPException(status_code=400, detail="Debe incluir al menos un equipo con serial")
+
     client = await db.clients.find_one({"client_id": payload.client_id}, {"_id": 0}) or {}
     client_name = (payload.client_name or client.get("fantasy_name")
                    or client.get("legal_name") or client.get("commercial_name") or "").strip()
@@ -210,56 +265,53 @@ async def recepcion_equipos(payload: RecepcionRequest, authorization: Optional[s
 
     now = datetime.now(timezone.utc)
     now_iso = now.isoformat()
-    created_ids = []
+    recepcion_id = f"rec_{uuid.uuid4().hex[:12]}"
+    numero = await _next_recepcion_numero(now)
     equipos_desc = []
-    equipos_pairs = []
-    for m in payload.models:
-        serials = [s.strip() for s in (m.serials or []) if s and s.strip()]
-        for s in serials:
-            doc = {
-                "taller_equipo_id": f"te_{uuid.uuid4().hex[:12]}",
-                "serial": s,
-                "modelo": m.model_name,
-                "modelo_id": m.model_id,
-                "client_id": payload.client_id,
-                "client_name": client_name,
-                "quote_id": None,
-                "quote_number": None,
-                "estatus": "Recibido",
-                "fecha_ingreso": now_iso,
-                "fecha_entrega": None,
-                "fecha_recepcion": now_iso,
-                "recibido_por": user.get("email"),
-                "created_at": now_iso,
-                "updated_at": now_iso,
-            }
-            await db.taller_equipos.insert_one(doc)
-            created_ids.append(doc["taller_equipo_id"])
-            equipos_desc.append(f"{m.model_name} · Serial {s}")
-            equipos_pairs.append((m.model_name, s))
-
-    if not created_ids:
-        raise HTTPException(status_code=400, detail="Debe incluir al menos un equipo con serial")
+    for d in detalle_rows:
+        d["taller_equipo_id"] = f"te_{uuid.uuid4().hex[:12]}"
+        await db.taller_equipos.insert_one({
+            "taller_equipo_id": d["taller_equipo_id"],
+            "serial": d["serial"], "modelo": d["modelo"], "modelo_id": d["modelo_id"],
+            "client_id": payload.client_id, "client_name": client_name,
+            "quote_id": None, "quote_number": None, "estatus": "Recibido",
+            "fecha_ingreso": now_iso, "fecha_entrega": None, "fecha_recepcion": now_iso,
+            "recibido_por": user.get("email"),
+            "trajo_tapa": d["trajo_tapa"], "trajo_cable": d["trajo_cable"],
+            "diagnostico_previo": d["diagnostico_previo"], "diagnostico_otro_detalle": d["diagnostico_otro_detalle"],
+            "recepcion_id": recepcion_id, "recepcion_numero": numero,
+            "created_at": now_iso, "updated_at": now_iso,
+        })
+        equipos_desc.append(f"{d['modelo']} · Serial {d['serial']} · Tapa {d['trajo_tapa']} · Cable {d['trajo_cable']} · "
+                            f"{diagnostico_label(d['diagnostico_previo'], d['diagnostico_otro_detalle'] or '')}")
 
     from zoneinfo import ZoneInfo
     fecha_str = now.astimezone(ZoneInfo("America/Caracas")).strftime("%d/%m/%Y %H:%M")
     detalles = (payload.detalles_recepcion or "").strip()[:500]
+    rec_doc = {
+        "recepcion_id": recepcion_id, "numero": numero, "client_id": payload.client_id,
+        "client_name": client_name, "client_rif": client_rif, "fecha": now_iso, "fecha_str": fecha_str,
+        "recibido_por": user.get("email", ""), "detalles_recepcion": detalles,
+        "detalle": detalle_rows, "created_at": now_iso,
+    }
+    await db.recepciones_equipos.insert_one(dict(rec_doc))
+
     tpl_vars = {
         "Nombre_Cliente": client_name, "nombre_cliente": client_name,
         "Rif_Cliente": client_rif, "rif_cliente": client_rif,
-        "Cantidad_Equipos": str(len(created_ids)),
+        "Cantidad_Equipos": str(len(detalle_rows)),
         "Equipos_Recibidos": "\n".join(f"- {e}" for e in equipos_desc),
         "Equipos_Recibidos_HTML": "<br>".join(equipos_desc),
         "Fecha_Recepcion": fecha_str, "fecha_sistema": fecha_str,
+        "Numero_Recepcion": numero,
         "usuario_ejecutor": user.get("email", ""),
-        # Instrucciones especiales que el receptor deja al Equipo de Operaciones.
         "Detalles_Recepcion_Equipos": detalles,
         "detalles_recepcion_equipos": detalles,
     }
     try:
-        pdf_bytes = _generate_reception_pdf(client_name, client_rif, equipos_pairs, fecha_str, user.get("email", ""))
+        pdf_bytes = _generate_reception_pdf(rec_doc)
         pdf_att = [{
-            "filename": f"Comprobante_Recepcion_{(client_name or 'Cliente').replace(' ', '_')[:40]}.pdf",
+            "filename": f"Relacion_Equipos_Recibidos_{numero}.pdf",
             "content": base64.b64encode(pdf_bytes).decode("utf-8"),
         }]
     except Exception as e:  # noqa: BLE001
@@ -277,93 +329,101 @@ async def recepcion_equipos(payload: RecepcionRequest, authorization: Optional[s
     except Exception as e:  # noqa: BLE001
         logger.error(f"[taller-recepcion] fallo al notificar: {e}")
 
-    return {"success": True, "created": len(created_ids), "estatus": "Recibido"}
+    return {"success": True, "created": len(detalle_rows), "estatus": "Recibido",
+            "recepcion_id": recepcion_id, "numero": numero}
 
 
-def _generate_reception_pdf(client_name, client_rif, equipos, fecha_str, user_email):
-    """Genera el PDF 'Comprobante de Recepción de Equipos' (bytes)."""
+@router.get("/taller/recepciones/{recepcion_id}/pdf")
+async def recepcion_pdf(recepcion_id: str, authorization: Optional[str] = Header(None)):
+    """Descarga la Relación de Equipos Recibidos de una recepción."""
+    await get_current_user(authorization)
+    rec = await db.recepciones_equipos.find_one({"recepcion_id": recepcion_id}, {"_id": 0})
+    if not rec:
+        raise HTTPException(404, "Recepción no encontrada")
+    return Response(content=_generate_reception_pdf(rec), media_type="application/pdf",
+                    headers={"Content-Disposition": f"attachment; filename=Relacion_Equipos_Recibidos_{rec['numero']}.pdf"})
+
+
+def _generate_reception_pdf(rec: dict) -> bytes:
+    """PDF 'Relación de Equipos Recibidos' con Tapa, Cable y Diagnóstico Previo por serial."""
     from reportlab.lib.pagesizes import letter
     from reportlab.lib.units import cm
+    from reportlab.lib.utils import simpleSplit
     from reportlab.pdfgen import canvas as rl_canvas
+    from config import UPLOADS_DIR
 
     buf = io.BytesIO()
     c = rl_canvas.Canvas(buf, pagesize=letter)
     w, h = letter
-
-    from config import UPLOADS_DIR
+    left, right = 1.8 * cm, w - 1.8 * cm
     logo_file = next(iter(sorted(UPLOADS_DIR.glob("logo.*"))), None)
+    # columnas: (titulo, ancho)
+    cols = [("#", 0.8 * cm), ("Serial", 3.6 * cm), ("Modelo", 4.6 * cm), ("Tapa", 1.2 * cm),
+            ("Cable", 1.3 * cm), ("Diagnóstico Previo", right - left - 11.5 * cm)]
 
     def header(y0):
         if logo_file:
             try:
-                c.drawImage(str(logo_file), w - 2.5 * cm - 4.5 * cm, y0 - 0.7 * cm,
-                            width=4.5 * cm, height=1.6 * cm, preserveAspectRatio=True,
-                            anchor="e", mask="auto")
+                c.drawImage(str(logo_file), right - 4.5 * cm, y0 - 0.7 * cm, width=4.5 * cm, height=1.6 * cm,
+                            preserveAspectRatio=True, anchor="e", mask="auto")
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"[taller-recepcion] logo no disponible: {e}")
-        c.setFillColorRGB(0.08, 0.16, 0.28)
-        c.setFont("Helvetica-Bold", 16)
-        c.drawString(2.5 * cm, y0, "Comprobante de Recepción de Equipos")
+        c.setFillColorRGB(0.08, 0.16, 0.28); c.setFont("Helvetica-Bold", 14)
+        c.drawString(left, y0, f"Relación de Equipos Recibidos — Nro. {rec.get('numero', '')}")
         c.setFont("Helvetica", 9); c.setFillGray(0.45)
-        c.drawString(2.5 * cm, y0 - 0.55 * cm, "Gestión de Taller · Mega Soft")
+        c.drawString(left, y0 - 0.55 * cm, "Gestión de Taller · Mega Soft")
         c.setFillGray(0)
         return y0 - 1.4 * cm
 
-    y = header(h - 2.6 * cm)
-    c.setFont("Helvetica", 11)
-    for line in [f"Cliente: {client_name}", f"RIF: {client_rif}",
-                 f"Fecha de recepción: {fecha_str}", f"Recibido por: {user_email}"]:
-        c.drawString(2.5 * cm, y, line); y -= 0.55 * cm
-
-    y -= 0.5 * cm
-    c.setFont("Helvetica-Bold", 11)
-    c.drawString(2.5 * cm, y, f"Equipos recibidos ({len(equipos)})")
-    y -= 0.7 * cm
-
-    from reportlab.lib.utils import simpleSplit
-
-    # Agrupar por modelo preservando el orden de aparición: una cabecera por modelo
-    # y debajo sus seriales (evita repetir la descripción larga y su solape).
-    groups = []
-    idx = {}
-    for modelo, serial in equipos:
-        key = str(modelo)
-        if key not in idx:
-            idx[key] = len(groups)
-            groups.append((key, []))
-        groups[idx[key]][1].append(str(serial))
-
-    left = 2.5 * cm
-    max_w = w - 2.5 * cm - 2.5 * cm  # ancho útil para el nombre del modelo
-    running = 0
-    for modelo, serials in groups:
-        # Salto de página si no cabe al menos la cabecera + un serial
-        if y < 3.6 * cm:
-            c.showPage(); y = header(h - 2.6 * cm)
-        # Cabecera del modelo (envuelve si es muy larga)
-        c.setFont("Helvetica-Bold", 10)
+    def table_header(y):
         c.setFillColorRGB(0.08, 0.16, 0.28)
-        for ml in simpleSplit(modelo, "Helvetica-Bold", 10, max_w):
-            if y < 2.6 * cm:
-                c.showPage(); y = header(h - 2.6 * cm)
-                c.setFont("Helvetica-Bold", 10); c.setFillColorRGB(0.08, 0.16, 0.28)
-            c.drawString(left, y, ml); y -= 0.5 * cm
-        c.setStrokeGray(0.82)
-        c.line(left, y + 0.28 * cm, w - 2.5 * cm, y + 0.28 * cm)
-        # Seriales del modelo, uno por línea con numeración global
-        c.setFillGray(0); c.setFont("Helvetica", 9)
-        for s in serials:
-            running += 1
-            if y < 2.6 * cm:
-                c.showPage(); y = header(h - 2.6 * cm); c.setFont("Helvetica", 9)
-            c.drawString(left + 0.7 * cm, y, f"{running}.")
-            c.drawString(left + 1.8 * cm, y, s[:60])
-            y -= 0.45 * cm
-        y -= 0.35 * cm  # separación entre modelos
+        c.rect(left, y - 0.2 * cm, right - left, 0.65 * cm, fill=1, stroke=0)
+        c.setFillGray(1); c.setFont("Helvetica-Bold", 9)
+        x = left
+        for t, cw in cols:
+            c.drawString(x + 0.12 * cm, y, t); x += cw
+        c.setFillGray(0)
+        return y - 0.65 * cm
+
+    y = header(h - 2.4 * cm)
+    c.setFont("Helvetica", 10)
+    for line in [f"Cliente: {rec.get('client_name', '')} ({rec.get('client_rif', '')})",
+                 f"Fecha de recepción: {rec.get('fecha_str', '')}", f"Recibido por: {rec.get('recibido_por', '')}",
+                 f"Total de equipos: {len(rec.get('detalle') or [])}"]:
+        c.drawString(left, y, line); y -= 0.5 * cm
+    y -= 0.3 * cm
+    y = table_header(y)
+
+    for i, d in enumerate(rec.get("detalle") or [], 1):
+        cells = [str(i), str(d.get("serial", "")), str(d.get("modelo", "")), d.get("trajo_tapa") or "—",
+                 d.get("trajo_cable") or "—",
+                 diagnostico_label(d.get("diagnostico_previo", ""), d.get("diagnostico_otro_detalle") or "")]
+        wrapped = [simpleSplit(v, "Helvetica", 8.5, cw - 0.24 * cm) or [""] for v, (_, cw) in zip(cells, cols)]
+        lines = max(len(x) for x in wrapped)
+        row_h = 0.38 * cm * lines + 0.18 * cm
+        if y - row_h < 2.4 * cm:
+            c.showPage(); y = table_header(header(h - 2.4 * cm))
+        c.setFont("Helvetica", 8.5)
+        x = left
+        for parts, (_, cw) in zip(wrapped, cols):
+            for k, ln in enumerate(parts):
+                c.drawString(x + 0.12 * cm, y - k * 0.38 * cm, ln)
+            x += cw
+        y -= row_h
+        c.setStrokeGray(0.85); c.line(left, y + 0.22 * cm, right, y + 0.22 * cm)
+
+    if rec.get("detalles_recepcion"):
+        y -= 0.4 * cm
+        if y < 3.2 * cm:
+            c.showPage(); y = header(h - 2.4 * cm)
+        c.setFont("Helvetica-Bold", 9); c.drawString(left, y, "Observaciones:"); y -= 0.42 * cm
+        c.setFont("Helvetica", 8.5)
+        for ln in simpleSplit(rec["detalles_recepcion"], "Helvetica", 8.5, right - left):
+            c.drawString(left, y, ln); y -= 0.38 * cm
 
     c.setFont("Helvetica", 8); c.setFillGray(0.5)
-    c.drawString(2.5 * cm, 1.8 * cm,
-                 "Documento generado automáticamente. Estatus asignado a los equipos: \"Recibido\".")
+    c.drawString(left, 1.5 * cm, "Documento generado automáticamente. Estatus asignado a los equipos: \"Recibido\". "
+                                  "Tapa/Cable: S = Sí, N = No.")
     c.showPage(); c.save(); buf.seek(0)
     return buf.getvalue()
 

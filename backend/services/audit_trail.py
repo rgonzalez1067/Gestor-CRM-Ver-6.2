@@ -40,7 +40,7 @@ COLLECTION_MODULES = {
     "min_stock_config": "Inventario",
     "warehouses": "Inventario", "inventory_movements": "Inventario", "serial_assignments": "Inventario",
     "serial_blacklist": "Inventario", "temporary_assignments": "Inventario", "notas_entrega": "Inventario",
-    "taller_equipos": "Taller",
+    "taller_equipos": "Taller", "recepciones_equipos": "Taller",
     "new_products": "Nuevos Productos",
 }
 AUDIT_MODULES = sorted(set(COLLECTION_MODULES.values()))

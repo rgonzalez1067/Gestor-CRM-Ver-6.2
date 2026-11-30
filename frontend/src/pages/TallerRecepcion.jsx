@@ -5,7 +5,7 @@ import { Input } from '../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../components/ui/dialog';
 import {
-  PackageCheck, Search, Plus, X, Trash2, ClipboardCheck, Loader2, Building2, Barcode, FileSpreadsheet, MessageSquareText
+  PackageCheck, Search, Plus, X, Trash2, ClipboardCheck, Loader2, Building2, Barcode, FileSpreadsheet, MessageSquareText, FileDown
 } from 'lucide-react';
 import api from '../utils/api';
 import { toast } from 'sonner';
@@ -14,7 +14,35 @@ import { usePermission } from '../hooks/usePermission';
 const REPAIR_MODEL_TYPES = ['POS', 'Pinpad'];
 
 let ROW_SEQ = 1;
-const newRow = () => ({ id: ROW_SEQ++, model_id: '', model_name: '', serialInput: '', serials: [] });
+const newRow = () => ({ id: ROW_SEQ++, model_id: '', model_name: '', serialInput: '', serials: [], meta: {} });
+const emptyMeta = () => ({ trajo_tapa: '', trajo_cable: '', diagnostico_previo: '', diagnostico_otro_detalle: '' });
+export const DIAGNOSTICOS = [
+  { value: 'TAMPER', label: 'Tamper' },
+  { value: 'LECTOR_CHIP_DANADO', label: 'Lector de Chip dañado' },
+  { value: 'NO_ENCIENDE', label: 'No enciende' },
+  { value: 'REPROGRAMACION', label: 'Reprogramación' },
+  { value: 'PERDIDA_LLAVES', label: 'Pérdida de Llaves' },
+  { value: 'SE_DESCONOCE_FALLA', label: 'Se desconoce la Falla' },
+  { value: 'OTRO', label: 'Otro' },
+];
+const diagLabel = (m) => m.diagnostico_previo === 'OTRO'
+  ? `Otro: ${m.diagnostico_otro_detalle.trim()}`
+  : (DIAGNOSTICOS.find((d) => d.value === m.diagnostico_previo)?.label || '—');
+const metaInvalid = (m) => !m || !['S', 'N'].includes(m.trajo_tapa) || !['S', 'N'].includes(m.trajo_cable)
+  || !m.diagnostico_previo || (m.diagnostico_previo === 'OTRO' && !m.diagnostico_otro_detalle.trim());
+
+function SNToggle({ value, onChange, testId, invalid }) {
+  return (
+    <div className={`inline-flex rounded-md border ${invalid ? 'border-rose-400 ring-1 ring-rose-300' : 'border-slate-200'} overflow-hidden`} data-testid={testId}>
+      {['S', 'N'].map((v) => (
+        <button key={v} type="button" onClick={() => onChange(v)} data-testid={`${testId}-${v}`}
+          className={`px-2.5 py-1 text-xs font-semibold transition-colors ${value === v ? (v === 'S' ? 'bg-emerald-600 text-white' : 'bg-slate-700 text-white') : 'bg-white text-slate-500 hover:bg-slate-50'}`}>
+          {v}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function TallerRecepcion() {
   const { canEdit } = usePermission('taller_recepcion');
@@ -37,6 +65,8 @@ export default function TallerRecepcion() {
   // Resumen / guardado
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
+  const [lastReception, setLastReception] = useState(null);
 
   useEffect(() => {
     (async () => {
@@ -94,6 +124,14 @@ export default function TallerRecepcion() {
     setRows((rs) => rs.map((r) => r.id === id ? { ...r, serials: r.serials.filter((s) => s !== serial) } : r));
   };
 
+  const setMeta = (id, serial, field, value) => {
+    setRows((rs) => rs.map((r) => r.id !== id ? r : {
+      ...r, meta: { ...r.meta, [serial]: { ...emptyMeta(), ...r.meta[serial], [field]: value,
+        ...(field === 'diagnostico_previo' && value !== 'OTRO' ? { diagnostico_otro_detalle: '' } : {}) } },
+    }));
+  };
+  const metaOf = (r, s) => ({ ...emptyMeta(), ...r.meta[s] });
+
   const addRow = () => setRows((rs) => [...rs, newRow()]);
 
   const removeRow = (id) => setRows((rs) => rs.length > 1 ? rs.filter((r) => r.id !== id) : rs);
@@ -125,6 +163,12 @@ export default function TallerRecepcion() {
   const openSummary = () => {
     if (!selectedClient) { toast.error('Selecciona un cliente'); return; }
     if (validRows.length === 0) { toast.error('Agrega al menos un modelo con seriales'); return; }
+    const bad = validRows.flatMap((r) => r.serials.filter((s) => metaInvalid(metaOf(r, s))));
+    if (bad.length) {
+      setShowErrors(true);
+      toast.error(`Complete Tapa (S/N), Cable (S/N) y Diagnóstico Previo de ${bad.length} serial(es). Si elige "Otro", especifique la falla.`);
+      return;
+    }
     setSummaryOpen(true);
   };
 
@@ -136,12 +180,16 @@ export default function TallerRecepcion() {
         client_name: selectedClient.fantasy_name || selectedClient.legal_name || '',
         client_rif: selectedClient.rif || '',
         detalles_recepcion: detalles.trim(),
-        models: validRows.map((r) => ({ model_id: r.model_id, model_name: r.model_name, serials: r.serials })),
+        models: validRows.map((r) => ({
+          model_id: r.model_id, model_name: r.model_name,
+          equipos: r.serials.map((s) => ({ serial: s, ...metaOf(r, s), diagnostico_otro_detalle: metaOf(r, s).diagnostico_otro_detalle.trim() })),
+        })),
       };
       const r = await api.post('/taller/recepcion', payload);
       toast.success(`Recepción confirmada: ${r.data?.created || totalEquipos} equipo(s) ingresado(s) al taller como "Recibido".`);
       // reset
-      setSelectedClient(null); setClientQuery(''); setRows([newRow()]); setDetalles(''); setSummaryOpen(false);
+      setLastReception({ id: r.data?.recepcion_id, numero: r.data?.numero });
+      setSelectedClient(null); setClientQuery(''); setRows([newRow()]); setDetalles(''); setSummaryOpen(false); setShowErrors(false);
     } catch (e) {
       toast.error(e.response?.data?.detail || 'Error al confirmar la recepción');
     } finally {
@@ -149,11 +197,23 @@ export default function TallerRecepcion() {
     }
   };
 
+  const downloadPdf = async () => {
+    try {
+      const r = await api.get(`/taller/recepciones/${lastReception.id}/pdf`, { responseType: 'blob' });
+      const url = URL.createObjectURL(new Blob([r.data], { type: 'application/pdf' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = `Relacion_Equipos_Recibidos_${lastReception.numero}.pdf`; a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      toast.error('No se pudo descargar la Relación de Equipos Recibidos');
+    }
+  };
+
   return (
     <div className="flex h-screen bg-slate-50">
       <Sidebar />
       <main className="flex-1 overflow-auto" data-testid="taller-recepcion-page">
-        <div className="max-w-4xl mx-auto p-6 lg:p-8">
+        <div className="max-w-5xl mx-auto p-6 lg:p-8">
           {/* Header */}
           <div className="flex items-start gap-3 mb-6">
             <div className="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center flex-shrink-0">
@@ -167,6 +227,17 @@ export default function TallerRecepcion() {
               </p>
             </div>
           </div>
+
+          {lastReception?.id && (
+            <div className="mb-4 flex items-center justify-between gap-3 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3" data-testid="recepcion-last-card">
+              <div className="text-sm text-emerald-800">
+                Recepción <span className="font-semibold" data-testid="recepcion-last-numero">{lastReception.numero}</span> registrada.
+              </div>
+              <Button size="sm" variant="outline" onClick={downloadPdf} data-testid="recepcion-download-pdf-btn">
+                <FileDown size={15} className="mr-1" /> Relación de Equipos Recibidos (PDF)
+              </Button>
+            </div>
+          )}
 
           {/* Cliente */}
           <div className="bg-white rounded-xl border border-slate-200 p-5 mb-4">
@@ -267,15 +338,61 @@ export default function TallerRecepcion() {
                   </div>
 
                   {r.serials.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mt-2" data-testid={`recepcion-serials-${idx}`}>
-                      {r.serials.map((s) => (
-                        <span key={s} className="inline-flex items-center gap-1 bg-slate-100 text-slate-700 text-xs rounded-full px-2 py-0.5">
-                          {s}
-                          <button type="button" onClick={() => removeSerial(r.id, s)} className="text-slate-400 hover:text-rose-500">
-                            <X size={12} />
-                          </button>
-                        </span>
-                      ))}
+                    <div className="mt-3 overflow-x-auto border border-slate-200 rounded-lg" data-testid={`recepcion-serials-${idx}`}>
+                      <table className="w-full text-xs">
+                        <thead className="bg-slate-50 text-slate-500 uppercase tracking-wide">
+                          <tr>
+                            <th className="text-left px-2 py-2 font-semibold">Serial</th>
+                            <th className="px-2 py-2 font-semibold">Tapa</th>
+                            <th className="px-2 py-2 font-semibold">Cable</th>
+                            <th className="text-left px-2 py-2 font-semibold">Diagnóstico Previo</th>
+                            <th className="w-8" />
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {r.serials.map((s, si) => {
+                            const m = metaOf(r, s);
+                            const tid = `recepcion-eq-${idx}-${si}`;
+                            return (
+                              <tr key={s} className="border-t border-slate-100 align-top" data-testid={tid}>
+                                <td className="px-2 py-2 font-mono text-slate-700 whitespace-nowrap">{s}</td>
+                                <td className="px-2 py-2 text-center">
+                                  <SNToggle value={m.trajo_tapa} onChange={(v) => setMeta(r.id, s, 'trajo_tapa', v)} testId={`${tid}-tapa`} invalid={showErrors && !m.trajo_tapa} />
+                                </td>
+                                <td className="px-2 py-2 text-center">
+                                  <SNToggle value={m.trajo_cable} onChange={(v) => setMeta(r.id, s, 'trajo_cable', v)} testId={`${tid}-cable`} invalid={showErrors && !m.trajo_cable} />
+                                </td>
+                                <td className="px-2 py-2 min-w-[220px]">
+                                  <Select value={m.diagnostico_previo} onValueChange={(v) => setMeta(r.id, s, 'diagnostico_previo', v)}>
+                                    <SelectTrigger className={`h-8 text-xs ${showErrors && !m.diagnostico_previo ? 'border-rose-400 ring-1 ring-rose-300' : ''}`} data-testid={`${tid}-diag`}>
+                                      <SelectValue placeholder="Seleccione…" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {DIAGNOSTICOS.map((d) => (
+                                        <SelectItem key={d.value} value={d.value} data-testid={`${tid}-diag-opt-${d.value}`}>{d.label}</SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                  <Input
+                                    className={`h-8 text-xs mt-1.5 ${m.diagnostico_previo === 'OTRO' && showErrors && !m.diagnostico_otro_detalle.trim() ? 'border-rose-400 ring-1 ring-rose-300' : ''}`}
+                                    placeholder="Especifique la falla"
+                                    maxLength={255}
+                                    disabled={m.diagnostico_previo !== 'OTRO'}
+                                    value={m.diagnostico_otro_detalle}
+                                    onChange={(e) => setMeta(r.id, s, 'diagnostico_otro_detalle', e.target.value)}
+                                    data-testid={`${tid}-otro`}
+                                  />
+                                </td>
+                                <td className="px-1 py-2">
+                                  <button type="button" onClick={() => removeSerial(r.id, s)} className="text-slate-400 hover:text-rose-500 p-1" data-testid={`${tid}-remove`}>
+                                    <X size={14} />
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
                     </div>
                   )}
                 </div>
@@ -325,7 +442,7 @@ export default function TallerRecepcion() {
 
         {/* Resumen de validación */}
         <Dialog open={summaryOpen} onOpenChange={setSummaryOpen}>
-          <DialogContent className="max-w-lg" data-testid="recepcion-summary-dialog">
+          <DialogContent className="max-w-2xl" data-testid="recepcion-summary-dialog">
             <DialogHeader>
               <DialogTitle>Confirmar recepción de equipos</DialogTitle>
             </DialogHeader>
@@ -338,7 +455,14 @@ export default function TallerRecepcion() {
                 {validRows.map((r) => (
                   <div key={r.id} className="border border-slate-200 rounded-lg p-2.5">
                     <div className="font-medium text-slate-800">{r.model_name} <span className="text-slate-400 font-normal">({r.serials.length})</span></div>
-                    <div className="text-xs text-slate-500 mt-1">{r.serials.join(' · ')}</div>
+                    <table className="w-full text-xs mt-1.5">
+                      <thead className="text-slate-400"><tr><th className="text-left">Serial</th><th>Tapa</th><th>Cable</th><th className="text-left">Diagnóstico Previo</th></tr></thead>
+                      <tbody>
+                        {r.serials.map((s) => { const m = metaOf(r, s); return (
+                          <tr key={s} className="text-slate-600"><td className="font-mono">{s}</td><td className="text-center">{m.trajo_tapa}</td><td className="text-center">{m.trajo_cable}</td><td>{diagLabel(m)}</td></tr>
+                        ); })}
+                      </tbody>
+                    </table>
                   </div>
                 ))}
               </div>
