@@ -5010,3 +5010,6 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 - Nueva colección `recepciones_equipos` (numero REC-YYYY-MM-NNNN, contador `recepcion_counters`), campos nuevos en taller_equipos; auditados en audit_trails (módulo Taller).
 - PDF "Relación de Equipos Recibidos" en tabla (# Serial Modelo Tapa Cable Diagnóstico), adjunto al correo y descargable: GET /api/taller/recepciones/{id}/pdf. QA iteration_412: 100%.
 - Pendiente opcional: duplicados de serial en recepción; inserción no atómica.
+
+## 2026-11-30 — Suspensión de Proyecto de Integración con justificación
+- POST /api/integrators/{id}/suspend exige {reason} (min 10, max 1000); guarda suspension_reason y crea entrada en bitacora (action project_suspended). PUT con cambio a Suspendido rechazado (usar acción). UI: SuspendProjectDialog.

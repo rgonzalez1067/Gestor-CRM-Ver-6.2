@@ -354,6 +354,8 @@ async def update_integrator(integrator_id: str, integrator: IntegratorCreate, au
     if existing.get("integrator_status") == "Cerrado" or incoming_status == "Cerrado":
         # Ni se cierra por edición, ni se reactiva un proyecto ya cerrado editando la ficha.
         update_data["integrator_status"] = existing.get("integrator_status")
+    if incoming_status == "Suspendido" and existing.get("integrator_status") != "Suspendido":
+        raise HTTPException(status_code=400, detail="Para suspender el proyecto use la acción 'Suspender Proyecto', que exige una justificación")
     # BLOQUEO DE APLICATIVOS CERTIFICADOS/CERRADOS (y Matriz fuera de Proyecto Activo):
     # solo admin o Función Especial 'integradores:editar_certificados', con motivo obligatorio.
     from services.integrator_locks import diff_changes, enforce_lock, register_locked_change
@@ -1231,7 +1233,7 @@ def _build_integrator_tpl_vars(intg: dict, actor_email: str) -> dict:
 # CICLO DE VIDA: Suspensión / Reactivación de Proyecto de Integración
 # ============================================================
 @router.post("/integrators/{integrator_id}/suspend")
-async def suspend_integrator_project(integrator_id: str, authorization: Optional[str] = Header(None)):
+async def suspend_integrator_project(integrator_id: str, body: Optional[dict] = None, authorization: Optional[str] = Header(None)):
     """Suspende un Proyecto de Integración activo → estatus 'Suspendido'.
     Conserva toda la información histórica (incluido project_scope) y dispara la
     'Otra Acción' de suspensión."""
@@ -1247,17 +1249,33 @@ async def suspend_integrator_project(integrator_id: str, authorization: Optional
         raise HTTPException(status_code=400, detail="Un proyecto cerrado no puede suspenderse")
     if existing.get("integrator_status") == "Suspendido":
         raise HTTPException(status_code=400, detail="El proyecto ya está suspendido")
+    reason = str((body or {}).get("reason") or "").strip()[:1000]
+    if len(reason) < 10:
+        raise HTTPException(status_code=400, detail="Debe indicar la justificación de la suspensión (mínimo 10 caracteres)")
 
     actor = current_user.get("email") if current_user else ""
+    now = datetime.now(timezone.utc)
+    prev_status = existing.get("integrator_status", "En proceso")
     await db.integrators.update_one(
         {"integrator_id": integrator_id},
         {"$set": {
             "integrator_status": "Suspendido",
-            "suspended_at": datetime.now(timezone.utc).isoformat(),
+            "suspended_at": now.isoformat(),
             "suspended_by": actor,
-            "status_before_suspension": existing.get("integrator_status", "En proceso"),
+            "suspension_reason": reason,
+            "status_before_suspension": prev_status,
         }},
     )
+    actor_name = f"{current_user.get('first_name', '')} {current_user.get('last_name', '')}".strip() or actor
+    await db.bitacora.insert_one({
+        "entry_id": f"bit_{uuid.uuid4().hex[:8]}", "integrator_id": integrator_id,
+        "action": "project_suspended", "entry_type": "suspension",
+        "description": f"SUSPENSIÓN DEL PROYECTO (estatus anterior: {prev_status}). Justificación: {reason}",
+        "suspension_reason": reason, "status_before": prev_status, "status_after": "Suspendido",
+        "contact_name": actor_name, "executed_by": actor, "executed_by_name": actor_name,
+        "date": now.strftime("%Y-%m-%d"), "commitment": None, "commitment_deadline": None,
+        "commitment_completed": False, "created_at": now.isoformat(),
+    })
     updated = await db.integrators.find_one({"integrator_id": integrator_id}, {"_id": 0})
 
     dispatch_result = None

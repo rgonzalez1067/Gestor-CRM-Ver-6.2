@@ -21,6 +21,7 @@ import { MassCommChooserDialog } from '../components/MassCommChooserDialog';
 import { BankMassCommunicationDialog } from '../components/BankMassCommunicationDialog';
 import { IntegratorCertificatesCell } from '../components/IntegratorCertificatesCell';
 import PurgeIntegratorsDialog from '../components/PurgeIntegratorsDialog';
+import { SuspendProjectDialog } from '../components/integrators/SuspendProjectDialog';
 import { CompanyDirectory } from '../components/integrators/companies/CompanyDirectory';
 import { ProductRequestPicker, toggleRequest } from '../components/integrators/apps/ProductRequestPicker';
 import { CertFilter, certMatches } from '../components/integrators/CertFilter';
@@ -1013,15 +1014,9 @@ export const Integrators = () => {
     }
   };
 
-  const handleSuspendProject = async (integratorId) => {
-    if (!window.confirm('¿Suspender este proyecto de integración? Pasará a estatus "Suspendido" y saldrá de la vista de proyectos activos.')) return;
-    try {
-      await api.post(`/integrators/${integratorId}/suspend`);
-      toast.success('Proyecto suspendido');
-      fetchData();
-    } catch (err) {
-      toast.error(err.response?.data?.detail || 'Error al suspender el proyecto');
-    }
+  const [suspendTarget, setSuspendTarget] = useState(null);
+  const handleSuspendProject = (integratorId) => {
+    setSuspendTarget(integrators.find((i) => i.integrator_id === integratorId) || { integrator_id: integratorId });
   };
 
   const handleReactivateProject = async (integratorId) => {
@@ -1451,7 +1446,7 @@ export const Integrators = () => {
                             <Label>Estatus</Label>
                             <Select value={formData.integrator_status} onValueChange={(v) => setFormData({ ...formData, integrator_status: v })}>
                               <SelectTrigger data-testid="status-select"><SelectValue /></SelectTrigger>
-                              <SelectContent>{INTEGRATOR_STATUSES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                              <SelectContent>{INTEGRATOR_STATUSES.map(s => <SelectItem key={s} value={s} disabled={s === 'Suspendido' && editingIntegrator?.integrator_status !== 'Suspendido'}>{s}{s === 'Suspendido' && editingIntegrator?.integrator_status !== 'Suspendido' ? ' (use la acción Suspender)' : ''}</SelectItem>)}</SelectContent>
                             </Select>
                           </div>
                         </div>
@@ -2859,6 +2854,7 @@ export const Integrators = () => {
           ].filter(Boolean)}
         />
       )}
+      <SuspendProjectDialog target={suspendTarget} onClose={() => setSuspendTarget(null)} onDone={() => { setSuspendTarget(null); fetchData(); }} />
     </div>
   );
 };
