@@ -15,7 +15,7 @@ const REPAIR_MODEL_TYPES = ['POS', 'Pinpad'];
 
 let ROW_SEQ = 1;
 const newRow = () => ({ id: ROW_SEQ++, model_id: '', model_name: '', serialInput: '', serials: [], meta: {} });
-const emptyMeta = () => ({ trajo_tapa: '', trajo_cable: '', diagnostico_previo: '', diagnostico_otro_detalle: '' });
+const emptyMeta = () => ({ trajo_tapa: 'N', trajo_cable: 'N', diagnostico_previo: '', diagnostico_otro_detalle: '' });
 export const DIAGNOSTICOS = [
   { value: 'TAMPER', label: 'Tamper' },
   { value: 'LECTOR_CHIP_DANADO', label: 'Lector de Chip dañado' },
