@@ -5004,3 +5004,9 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 
 ## 2026-11-30 — KPI Anulados en Proyectos
 - Nueva tarjeta "Anulados" en los KPIs de Proyectos (cuenta status=Anulado respetando filtros; al hacer clic filtra la grilla).
+
+## 2026-11-30 — Recepción de Equipos: Tapa/Cable/Diagnóstico Previo por serial
+- Grilla por serial con Tapa S/N, Cable S/N y Diagnóstico Previo (7 opciones; Otro exige detalle máx 255). Validación front+back.
+- Nueva colección `recepciones_equipos` (numero REC-YYYY-MM-NNNN, contador `recepcion_counters`), campos nuevos en taller_equipos; auditados en audit_trails (módulo Taller).
+- PDF "Relación de Equipos Recibidos" en tabla (# Serial Modelo Tapa Cable Diagnóstico), adjunto al correo y descargable: GET /api/taller/recepciones/{id}/pdf. QA iteration_412: 100%.
+- Pendiente opcional: duplicados de serial en recepción; inserción no atómica.

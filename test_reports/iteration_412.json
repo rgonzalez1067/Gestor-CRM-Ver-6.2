@@ -1,0 +1,27 @@
+{
+  "summary": "Tested Recepción de Equipos with per-serial Tapa/Cable/Diagnóstico Previo end to end. Backend: 12/12 pytest pass. The 400 checks cover missing or invalid tapa/cable, a missing or invalid diagnóstico, OTRO with a blank detalle, and an empty request. A request with one bad serial creates nothing. A valid request returns 200 with recepcion_id and numero REC-YYYY-MM-NNNN. taller_equipos documents store trajo_tapa, trajo_cable, diagnostico_previo, diagnostico_otro_detalle (None unless OTRO; cut to 255 chars), recepcion_id and recepcion_numero. recepciones_equipos is stored. audit_trails has CREATE rows (modulo 'Taller') for both collections. The PDF text, read with pypdf, contains the title with Nro., the column headers Tapa, Cable and Diagnóstico Previo, and 'Otro: Puerto USB sulfatado'. The PDF endpoint returns 404 for an unknown id and 401 without a token. UI on /taller-recepcion: every point in the brief passed. The table appears after adding 2 serials. The 'Especifique la falla' input is disabled by default. Confirming empty rows shows an error toast and red highlights, and no dialog opens. The dropdown has exactly the 7 options in order. Choosing Otro enables the input (maxlength 255). An empty detalle blocks confirm and turns the input red. The summary shows tapa, cable and 'Otro: Puerto USB sulfatado' per serial. Confirming shows the success card REC-2026-11-0004, and the download button saves Relacion_Equipos_Recibidos_REC-2026-11-0004.pdf with correct content.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/taller/recepcion", "issue": "Serials are not checked for duplicates. The same serial can be repeated across models in one request, and a serial already active in taller_equipos (not Entregado) can be received again. Not checked in the brief; confirm whether this is intended."},
+      {"endpoint": "POST /api/taller/recepcion", "issue": "The inserts are not atomic. If one taller_equipos insert fails partway through, the documents already written stay behind and no recepciones_equipos record is created."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_taller_recepcion_inspeccion.py", "/app/test_reports/pytest/pytest_iter412.xml"],
+  "action_items": [
+    "Optional: reject duplicate serials within one reception, and serials already active in the taller, if the business wants that.",
+    "Optional: roll back the taller_equipos inserts already made if a later insert fails."
+  ],
+  "critical_code_review_comments": [
+    "A successful reception sends the notification with the client's email (or the first contact's email) in CC. On the first backend test run I used a real seeded client (cli_000ab967b9fc, INVERSIONES CM TAMANACO), so 3 test notification emails were sent with CC to its contact adminbuenavista@cmfoodco.com. The test file now creates its own TEST_ client with an example.com email and deletes it afterwards.",
+    "Each test reception uses up a monthly number in recepcion_counters. This run used REC-2026-11-0001 through 0004 and later numbers, so real receptions will not start at 0001 this month.",
+    "The frontend lets the same serial appear in two different model rows. The backend accepts it and creates duplicate taller_equipos documents."
+  ],
+  "updated_files": ["/app/backend/tests/test_taller_recepcion_inspeccion.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Temporary TEST_ clients (cli_test_rec412 and cli_test_<hex>), receptions and TEST- serials were created and then deleted by id or by client. 0 left behind. The audit_trails CREATE rows from testing stay, as expected for an audit log.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run pytest /app/backend/tests/test_taller_recepcion_inspeccion.py -p no:xdist. It creates its own TEST_ client so no real client receives an email CC. UI flow: login qa.integradores, go to /taller-recepcion, search for the TEST client, choose a model with the first option, add serials, then use the testids recepcion-eq-{idx}-{si}-tapa-S/N, -cable-S/N, -diag, -diag-opt-CODE and -otro. Ignore the legacy tests test_iter289, test_iter291 and test_repair_serials_sync (old _generate_reception_pdf signature)."
+}
