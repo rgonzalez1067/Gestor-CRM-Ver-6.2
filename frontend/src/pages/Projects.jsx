@@ -1,4 +1,4 @@
-import { FileBarChart } from 'lucide-react';
+import { FileBarChart, Ban } from 'lucide-react';
 import { ProjectFollowupReportDialog } from '../components/projects/ProjectFollowupReportDialog';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -485,6 +485,7 @@ const Projects = () => {
     suspendido: countStatus('Suspendido'),
     parcial: countStatus('Implementado parcial'),
     culminado: countStatus('Culminado'),
+    anulado: countStatus('Anulado'),
   };
 
   // === Desglose de AVANCE (criticidad temporal) para tooltips de KPIs ===
@@ -648,7 +649,7 @@ const Projects = () => {
           <OperationalBoard metrics={boardMetrics} count={boardSource.length} />
 
           {/* Stats Cards */}
-          <div className="grid grid-cols-4 lg:grid-cols-8 gap-2 mb-4">
+          <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2 mb-4">
             {[
               { label: 'Total', value: kpi.total, cls: 'bg-slate-50 border-slate-200 text-slate-700', filter: 'all', subset: filtered },
               { label: 'Por Asignar', value: kpi.por_asignar, cls: 'bg-amber-50 border-amber-200 text-amber-700', filter: 'Por asignar', subset: baseFiltered.filter(p => p.status === 'Por asignar') },
@@ -658,6 +659,7 @@ const Projects = () => {
               { label: 'Suspendido', value: kpi.suspendido, cls: 'bg-red-50 border-red-200 text-red-700', filter: 'Suspendido', subset: baseFiltered.filter(p => p.status === 'Suspendido') },
               { label: 'Implementado Parcial', value: kpi.parcial, cls: 'bg-violet-50 border-violet-200 text-violet-700', filter: 'Implementado parcial', subset: baseFiltered.filter(p => p.status === 'Implementado parcial') },
               { label: 'Culminado', value: kpi.culminado, cls: 'bg-emerald-50 border-emerald-200 text-emerald-700', filter: 'Culminado', subset: baseFiltered.filter(p => p.status === 'Culminado') },
+              { label: 'Anulados', value: kpi.anulado, cls: 'bg-rose-50 border-rose-300 text-rose-700', filter: 'Anulado', subset: baseFiltered.filter(p => p.status === 'Anulado'), icon: Ban },
             ].map(s => {
               const key = s.label.toLowerCase().replace(/\s/g, '-');
               const bd = avanceBreakdown(s.subset);

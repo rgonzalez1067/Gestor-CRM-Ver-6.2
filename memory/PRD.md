@@ -5001,3 +5001,6 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 
 ## 2026-11-27 — Multiproyectos en matriz de permisos
 - Nuevo módulo RBAC `multiproyectos` (grupo Gestión de Implementación) en perfiles y usuarios; /api/multiprojects protegido por él (Consulta: ver/previsualizar; Edición Total: crear). Migración única `rbac_multiproyectos_v1` copió el nivel de Proyectos a todos los perfiles/usuarios existentes.
+
+## 2026-11-30 — KPI Anulados en Proyectos
+- Nueva tarjeta "Anulados" en los KPIs de Proyectos (cuenta status=Anulado respetando filtros; al hacer clic filtra la grilla).
