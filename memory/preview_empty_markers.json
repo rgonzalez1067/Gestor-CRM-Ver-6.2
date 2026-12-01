@@ -1,0 +1,1 @@
+{"_migrations": ["client_brands_v1", "client_branches_relink_v1", "quote_scope_sort_v1", "rbac_clientes_menu_v1", "rbac_multiproyectos_v1", "integrator_cert_reset_v1", "services_abreviatura_v1", "cert_baseline_v1"], "migrations": ["equipos_subcat_v1", "initial_contact_dates_backfill_v1"]}

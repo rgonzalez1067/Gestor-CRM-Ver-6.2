@@ -134,3 +134,6 @@ Muchos tests antiguos de /app/backend/tests usan "Mega2026*" y bloquean a rgonza
 ## QA — Aplicativos certificados (Nov 2026)
 - qa.editor@megasoft.com.ve / QaIntegr2026*Ok — role user, integradores=edit, SIN funciones especiales.
 - qa.gerente@megasoft.com.ve / QaIntegr2026*Ok — role user, integradores=edit + integradores:editar_certificados + integradores:gestionar_certificados + integradores:eliminar_registros.
+
+## 2026-11-30 — PREVIEW LIMPIADO para simulacro de restauración
+- Solo queda rgonzalez@megasoft.com.ve (admin). qa.integradores@megasoft.com.ve y demás usuarios ELIMINADOS. Tras restaurar desde Docker la clave será la del Docker.

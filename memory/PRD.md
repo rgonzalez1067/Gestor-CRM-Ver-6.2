@@ -5013,3 +5013,6 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 
 ## 2026-11-30 — Suspensión de Proyecto de Integración con justificación
 - POST /api/integrators/{id}/suspend exige {reason} (min 10, max 1000); guarda suspension_reason y crea entrada en bitacora (action project_suspended). PUT con cambio a Suspendido rechazado (usar acción). UI: SuspendProjectDialog.
+
+## 2026-11-30 — Simulacro de restauración Docker→Preview
+- Preview vaciado (151.742 docs). Pendiente: usuario sube Respaldo Total + maestras + archivos; luego reiniciar backend (re-ejecuta migraciones), desactivar usuarios != rgonzalez y verificar.

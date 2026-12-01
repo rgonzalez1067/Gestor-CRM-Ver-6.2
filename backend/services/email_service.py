@@ -403,6 +403,18 @@ async def send_email(
     cc = [e for e in (cc or []) if e and e.strip() and '@' in e]
     bcc = [e for e in (bcc or []) if e and e.strip() and '@' in e]
 
+    # Simulacros en Preview: todo correo se desvía a EMAIL_REDIRECT_TO (nunca en producción).
+    redirect_to = (os.environ.get("EMAIL_REDIRECT_TO") or "").strip()
+    redirected_from = None
+    if redirect_to and (os.environ.get("APP_ENV") or "").strip().lower() == "preview":
+        redirected_from = {"to": to, "cc": cc, "bcc": bcc}
+        banner = ("<div style=\"background:#fef3c7;border:1px solid #f59e0b;padding:8px 12px;margin-bottom:12px;"
+                  "font-family:Arial,sans-serif;font-size:12px;color:#92400e\"><b>CORREO DE PRUEBA (PREVIEW) — desviado.</b>"
+                  f"<br>Para: {', '.join(to) or '—'}<br>CC: {', '.join(cc) or '—'}<br>CCO: {', '.join(bcc) or '—'}</div>")
+        html = banner + (html or "")
+        subject = f"[PREVIEW] {subject}"
+        to, cc, bcc = [redirect_to], [], []
+
     # Homologar el espaciado del cuerpo con la Vista Previa (márgenes compactos
     # en <p>) antes de anexar el footer y enviar.
     try:
@@ -460,6 +472,7 @@ async def send_email(
         "attachment_count": len(attachments or []),
         "attachment_names": [a.get("filename") for a in (attachments or [])],
         "created_at": datetime.now(timezone.utc).isoformat(),
+        "redirected_from": redirected_from,
     }
 
     # ---- 1) Motor SMTP propio (prioridad) ----
