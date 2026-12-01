@@ -308,6 +308,7 @@ export const QuoteModals = ({ ctx }) => {
   const [catalogServers, setCatalogServers] = useState([]);
   // Verificación antes de avanzar en cada paso de "Enviar a Implementación".
   const [stepConfirm, setStepConfirm] = useState(null);
+  const storesPhaseRef = useRef('collect');
   const confirmNext = (title, description, onConfirm, confirmLabel = 'Sí, continuar') => setStepConfirm({ title, description, onConfirm, confirmLabel });
   const storesSummary = () => {
     const boxes = multistoreStores.reduce((a, st) => a + (parseInt(st.box_count) || 0), 0);
@@ -1002,14 +1003,13 @@ export const QuoteModals = ({ ctx }) => {
                           return;
                         }
                         // Si venimos desde multistore: volver a inherited/collect/ask; si no, cancelar
-                        if (isMultistore) setMultistorePhase('collect');
+                        if (isMultistore) setMultistorePhase(storesPhaseRef.current);
                         else setMultistorePhase(multistoreScope ? 'scope_tree' : 'ask');
                       }}
                       data-testid="pinpad-question-back-btn"
                     >
                       Atrás
                     </Button>
-                    <span className="text-[11px] text-slate-400">Paso 1 de 3</span>
                   </div>
                 </div>
               )}
@@ -1284,7 +1284,7 @@ export const QuoteModals = ({ ctx }) => {
                             </Button>
                             <Button
                               className="bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
-                              onClick={() => confirmNext('¿Confirma la distribución de sucursales?', `${storesSummary()}.`, confirmInheritedStores)}
+                              onClick={() => confirmNext('¿Confirma la distribución de sucursales?', `${storesSummary()}.`, () => { storesPhaseRef.current = 'inherited'; confirmInheritedStores(); })}
                               disabled={structInvalid}
                               data-testid="inherited-confirm-btn"
                             >
@@ -1386,7 +1386,7 @@ export const QuoteModals = ({ ctx }) => {
                             <Button
                               className="bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50"
                               disabled={multistoreStores.length === 0}
-                              onClick={() => confirmNext('¿Confirma la distribución de sucursales?', `${storesSummary()}.`, confirmMultistore)}
+                              onClick={() => confirmNext('¿Confirma la distribución de sucursales?', `${storesSummary()}.`, () => { storesPhaseRef.current = 'collect'; confirmMultistore(); })}
                               data-testid="multistore-confirm-btn"
                             >
                               <Send size={14} className="mr-1.5" />
@@ -1438,9 +1438,6 @@ export const QuoteModals = ({ ctx }) => {
               <div className="space-y-3">
                 {!serialsBankModal.processor ? (
                   <>
-                    <p className="text-sm text-slate-600">
-                      Seleccione el banco o procesador que suministrará los seriales de los equipos.
-                    </p>
                     <div className="space-y-1.5 max-h-[340px] overflow-y-auto" data-testid="serials-bank-list">
                       {(banks || []).map((b) => (
                         <button

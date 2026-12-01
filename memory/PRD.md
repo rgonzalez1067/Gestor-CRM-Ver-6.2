@@ -5020,3 +5020,6 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 ## 2026-12-01 — Bloques condicionales en plantillas
 - services/template_conditionals.py: {{#si_distinto A B}}…{{/si_distinto}}, {{#si_igual A B}}…{{/si_igual}}, {{#si A}}…{{/si}} (normaliza mayúsculas/acentos/espacios/HTML). Integrado en notification_engine._render, workflow render_template, projects._render_vars, entity_communications._render_vars. Ayuda UI: ConditionalSyntaxHint (EmailTemplatesEditor, OtherActionsConfig, ProjectSlaConfig).
 - Preview: EMAIL_REDIRECT_TO desvía todos los correos (solo APP_ENV=preview).
+
+## 2026-12-01 — Enviar a Implementación: verificación y Atrás en cada paso
+- QuoteModals: stepConfirm/confirmNext (AlertDialog impl-step-confirm-dialog) en cada avance; Atrás en fiscal_printer, inherited, ask/scope (Cancelar); consolidated Atrás → fiscal_printer; pinpad_question Atrás vuelve a inherited/collect según origen. QA iteration_413 100%.
