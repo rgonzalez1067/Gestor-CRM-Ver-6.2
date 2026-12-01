@@ -331,7 +331,8 @@ def _build_new_product_vars(product: dict) -> dict:
 def _render_vars(text: str, variables: dict) -> str:
     if not text:
         return ""
-    result = text
+    from services.template_conditionals import apply_conditionals
+    result = apply_conditionals(text, variables)
     for key, val in variables.items():
         val_str = str(val) if val is not None else ""
         result = result.replace(f"{{{{{key}}}}}", val_str)

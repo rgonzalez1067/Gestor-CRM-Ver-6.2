@@ -1459,6 +1459,8 @@ def _render_vars(template_str: str, variables: dict) -> str:
 
     # Paso 1: Limpiar HTML tags dentro de llaves (ej: <span>{</span>Nombre<span>}</span>)
     result = _clean_html_in_braces(result)
+    from services.template_conditionals import apply_conditionals
+    result = apply_conditionals(result, variables)
 
     # Paso 2: Reemplazo estándar
     for key, value in variables.items():

@@ -384,7 +384,8 @@ async def _build_template_vars(quote: dict) -> dict:
 def _render(text: str, vars_: dict) -> str:
     if not text:
         return ""
-    out = text
+    from services.template_conditionals import apply_conditionals
+    out = apply_conditionals(text, vars_)
     for k, v in vars_.items():
         # Soporta {var} y {{var}}
         out = out.replace("{{" + k + "}}", str(v or ""))

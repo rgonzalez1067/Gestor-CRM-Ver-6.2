@@ -10,6 +10,7 @@ import { Mail, FileText, Warehouse, Settings2, Edit, RotateCcw, Eye, Save, X, Al
 import api from '../utils/api';
 import { toast } from 'sonner';
 import { VARIABLE_CATEGORIES, VARIABLE_ICON_MAP as ICON_MAP, VARIABLE_PREVIEW_HTML } from './email/templateVariables';
+import { ConditionalSyntaxHint } from './ConditionalSyntaxHint';
 
 // Sedes disponibles
 const SEDES = [
@@ -1251,6 +1252,7 @@ export const EmailTemplatesEditor = () => {
                   className="mt-1"
                   data-testid="template-subject-input"
                 />
+                <ConditionalSyntaxHint />
               </div>
 
               {/* Cuerpo del correo */}

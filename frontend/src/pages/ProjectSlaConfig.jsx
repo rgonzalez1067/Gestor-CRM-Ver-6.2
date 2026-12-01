@@ -8,6 +8,7 @@ import { Switch } from '../components/ui/switch';
 import { Badge } from '../components/ui/badge';
 import { toast } from 'sonner';
 import api from '../utils/api';
+import { ConditionalSyntaxHint } from '../components/ConditionalSyntaxHint';
 
 const TEMPLATE_CATEGORIES = ['Implementación', 'Pyme', 'Corp', 'General'];
 
@@ -162,6 +163,7 @@ function ActionCard({ action, users, templates, existingCfg, onSaved }) {
           {action.variables?.length > 0 && (
             <p className="text-xs text-slate-500 mb-2 mt-2">Variables disponibles: {action.variables.map((v) => `{${v}}`).join(', ')}</p>
           )}
+          <ConditionalSyntaxHint />
           <table className="w-full mt-1 text-sm">
             <thead className="bg-slate-50">
               <tr>

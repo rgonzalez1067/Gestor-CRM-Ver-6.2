@@ -41,7 +41,8 @@ WORKFLOW_MATRIX = {
 
 def render_template(template_str: str, variables: dict) -> str:
     """Renderiza variables {key} y {{key}} en una plantilla."""
-    result = template_str
+    from services.template_conditionals import apply_conditionals
+    result = apply_conditionals(template_str, variables)
     for key, value in variables.items():
         result = result.replace(f"{{{{{key}}}}}", str(value or ""))
         result = result.replace(f"{{{key}}}", str(value or ""))

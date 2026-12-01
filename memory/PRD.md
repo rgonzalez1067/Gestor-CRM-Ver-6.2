@@ -5016,3 +5016,7 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 
 ## 2026-11-30 — Simulacro de restauración Docker→Preview
 - Preview vaciado (151.742 docs). Pendiente: usuario sube Respaldo Total + maestras + archivos; luego reiniciar backend (re-ejecuta migraciones), desactivar usuarios != rgonzalez y verificar.
+
+## 2026-12-01 — Bloques condicionales en plantillas
+- services/template_conditionals.py: {{#si_distinto A B}}…{{/si_distinto}}, {{#si_igual A B}}…{{/si_igual}}, {{#si A}}…{{/si}} (normaliza mayúsculas/acentos/espacios/HTML). Integrado en notification_engine._render, workflow render_template, projects._render_vars, entity_communications._render_vars. Ayuda UI: ConditionalSyntaxHint (EmailTemplatesEditor, OtherActionsConfig, ProjectSlaConfig).
+- Preview: EMAIL_REDIRECT_TO desvía todos los correos (solo APP_ENV=preview).
