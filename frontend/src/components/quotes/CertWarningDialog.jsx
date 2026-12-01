@@ -5,7 +5,9 @@ export const PENDING_CERT_TEXT = 'Pendiente por certificación del Integrador';
 
 export const pendLabel = (item) => (item.pendiente_certificacion ? `${item.medio_pago_name} — (${PENDING_CERT_TEXT})` : item.medio_pago_name);
 
-const norm = (v) => (v || '').trim().toLowerCase();
+// Normaliza el nombre del Medio de Pago: la versión "(PG)" valida contra el mismo Producto de Integración.
+const norm = (v) => (v || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/\(\s*pg\s*\)/g, ' ').replace(/[.\s]+$/g, '').replace(/\s+/g, ' ').trim();
 
 // Medios de pago vinculados a un Producto de Integración que NO está en 'C' para el aplicativo elegido.
 export const findUncertified = (names, integratorId, integrators, links) => {

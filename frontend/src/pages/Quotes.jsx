@@ -1,4 +1,4 @@
-import { findUncertified, pendLabel, CertWarningDialog } from '../components/quotes/CertWarningDialog';
+import { findUncertified, pendLabel, CertWarningDialog, PENDING_CERT_TEXT } from '../components/quotes/CertWarningDialog';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Sidebar } from '../components/Sidebar';
@@ -1690,7 +1690,7 @@ export const Quotes = () => {
     return match?.setup_cost_outsourcing || 0;
   };
 
-  const addPgSetupItem = () => {
+  const addPgSetupItem = (opts = {}) => {
     if (!pgSelectedBankId) {
       toast.error('Seleccione un banco primero');
       return;
@@ -1705,6 +1705,11 @@ export const Quotes = () => {
       toast.error('Este medio de pago de este banco ya fue agregado');
       return;
     }
+    if (!opts.skipCheck) {
+      const flagged = findUncertified([pgSelectedMedioPago], quoteData.integrator_id, integrators, certLinks);
+      if (flagged.length) { setCertWarn({ kind: 'pg_single', selected: [{ product_name: pgSelectedMedioPago }], flagged, integrator: integrators.find(i => i.integrator_id === quoteData.integrator_id) }); return; }
+    }
+    const pending = !!opts.pending;
     // Auto-fill cost from Outsourcing pricing in services catalog
     const outsourcingCost = getPgOutsourcingPrice(pgSelectedMedioPago);
     setPgSetupItems([...pgSetupItems, {
@@ -1712,7 +1717,8 @@ export const Quotes = () => {
       operational_status: getProductStatus(pgFilteredProducts.find(p => p.product_name === pgSelectedMedioPago)),
       costo: outsourcingCost,
       banco: bank?.name || 'N/A',
-      observacion: ''
+      observacion: pending ? PENDING_CERT_TEXT : '',
+      pendiente_certificacion: pending
     }]);
     setPgSelectedMedioPago('');
     setPgSelectedBankId('');
@@ -1722,10 +1728,15 @@ export const Quotes = () => {
   };
 
   // Agregar múltiples medios de pago de una vez (PG)
-  const addMultiplePgSetupItems = (selectedProducts) => {
+  const addMultiplePgSetupItems = (selectedProducts, opts = {}) => {
     if (!pgSelectedBankId || selectedProducts.length === 0) return;
     const bank = banks.find(b => b.bank_id === pgSelectedBankId);
     if (!bank) return;
+    if (!opts.skipCheck) {
+      const flagged = findUncertified(selectedProducts.map((p) => p.product_name), quoteData.integrator_id, integrators, certLinks);
+      if (flagged.length) { setCertWarn({ kind: 'pg', selected: selectedProducts, flagged, integrator: integrators.find(i => i.integrator_id === quoteData.integrator_id) }); return; }
+    }
+    const pendingNames = new Set(opts.pendingNames || []);
 
     let newItems = [...pgSetupItems];
     let addedCount = 0;
@@ -1735,12 +1746,14 @@ export const Quotes = () => {
       if (exists) continue;
 
       const outsourcingCost = getPgOutsourcingPrice(product.product_name);
+      const pending = pendingNames.has(product.product_name);
       newItems.push({
         concepto: product.product_name,
         operational_status: getProductStatus(product),
         costo: outsourcingCost,
         banco: bank.name,
-        observacion: ''
+        observacion: pending ? PENDING_CERT_TEXT : '',
+        pendiente_certificacion: pending
       });
       addedCount++;
     }
@@ -4617,8 +4630,18 @@ export const Quotes = () => {
           {/* Wizard de Nueva Cotización (componente extraído) */}
           <CertWarningDialog
             warn={certWarn}
-            onCancel={() => { const w = certWarn; setCertWarn(null); const rest = w ? w.selected.filter((p) => !w.flagged.some((f) => f.medio === p.product_name)) : []; if (rest.length) addMultipleMediosPago(rest, { skipCheck: true }); }}
-            onAccept={() => { const w = certWarn; setCertWarn(null); addMultipleMediosPago(w.selected, { skipCheck: true, pendingNames: w.flagged.map((f) => f.medio) }); }}
+            onCancel={() => {
+              const w = certWarn; setCertWarn(null);
+              if (!w || w.kind === 'pg_single') { setPgSelectedMedioPago(''); return; }
+              const rest = w.selected.filter((p) => !w.flagged.some((f) => f.medio === p.product_name));
+              if (!rest.length) { if (w.kind === 'pg') { setPgSelectedBankId(''); setPgFilteredProducts([]); } return; }
+              (w.kind === 'pg' ? addMultiplePgSetupItems : addMultipleMediosPago)(rest, { skipCheck: true });
+            }}
+            onAccept={() => {
+              const w = certWarn; setCertWarn(null);
+              if (w.kind === 'pg_single') { addPgSetupItem({ skipCheck: true, pending: true }); return; }
+              (w.kind === 'pg' ? addMultiplePgSetupItems : addMultipleMediosPago)(w.selected, { skipCheck: true, pendingNames: w.flagged.map((f) => f.medio) });
+            }}
           />
           <QuoteWizardDialog ctx={{
             wizardOpen, setWizardOpen, isEditing, setIsEditing, setEditingQuoteId,
