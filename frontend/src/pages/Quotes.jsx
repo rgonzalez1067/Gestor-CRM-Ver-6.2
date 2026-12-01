@@ -1186,10 +1186,11 @@ export const Quotes = () => {
 
   // Re-validación: al cambiar Integrador/Aplicativo se revisan los medios ya agregados.
   useEffect(() => {
-    const prev = prevIntegratorRef.current;
     const curr = quoteData.integrator_id || '';
+    if (!curr) return; // integrador con varios aplicativos: se espera la elección del aplicativo
+    const prev = prevIntegratorRef.current;
     prevIntegratorRef.current = curr;
-    if (!prev || !curr || prev === curr) return;
+    if (!prev || prev === curr) return;
     const app = integrators.find((i) => i.integrator_id === curr);
     if (!app) return;
     const vposNames = quoteData.additional_items.filter((i) => i.bank_id).map((i) => i.medio_pago_name);

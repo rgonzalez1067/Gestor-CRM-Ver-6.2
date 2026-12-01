@@ -5028,3 +5028,6 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 - CertWarningDialog.norm ignora "(PG)", acentos y puntos finales → variantes PG validan contra el mismo Producto de Integración (1 medio por producto).
 - PG: addMultiplePgSetupItems/addPgSetupItem disparan la advertencia; aceptar añade observación "Pendiente por certificación del Integrador" + pendiente_certificacion.
 - Causa raíz en Preview: tras restaurar Docker, 21/22 productos sin Medio de Pago vinculado (catálogo resembrado). Usuario los vincula manualmente. QA iteration_414 OK (VPOS, MPOS, PG).
+
+## 2026-12-01 — Revalidación de certificación al cambiar Integrador/Aplicativo
+- useEffect en Quotes.jsx (prevIntegratorRef) revisa medios VPOS/MPOS y filas PG ya agregados; diálogo recheck (Mantener como Pendiente / Quitar de la cotización); limpia marca pendiente si el nuevo aplicativo sí certifica. Fix integradores multi-aplicativo (ref no se sobrescribe con vacío). QA iteration_415.

@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend-only, read-only test of re-checking certification when the Integrador/Aplicativo changes in the quote wizard (Cotizaciones → Nueva Implementación Pyme). A Playwright route guard blocked every non-GET /api call. None were attempted (blocked list was empty in every run). No quote was saved and no data was changed. All requested scenarios PASS. VPOS: the first pick of Equinoccio / Odoo 16 and adding 'Pago C2P' on Banco Activo show no dialog, and picking Equinoccio again shows none either. Switching to Boyer León & Asociados / Odoo Versión 16 opens cert-warning-dialog with cert-warning-recheck-text and the buttons 'Quitar de la cotización' and 'Mantener como Pendiente'. Mantener keeps C2P with the 'Pendiente por certificación del Integrador' badge. Switching back to Equinoccio shows the toast 'Certificado en el nuevo aplicativo: Pago C2P. Se quitó la marca de pendiente.', removes the badge and shows no dialog. Switching to Boyer again and choosing Quitar removes 'Pago C2P' and its linked 'Pago C2P Recurrente', with the toast 'Se quitaron de la cotización: Pago C2P'. PG: the first pick of Binaural / Odoo 16 and adding 'Pago C2P (PG)' on Banco Mercantil show no dialog, and picking Binaural again shows none. Switching to Avanti By Frigilux / Avanti Payments V1.0 opens the recheck dialog. Mantener sets observación = 'Pendiente por certificación del Integrador'. Switching back to Binaural clears the observación and shows the toast. Switching to Avanti again and choosing Quitar removes only the C2P row; the fixed 'Persona Jurídica' row stays. ONE BUG FOUND: switching to an integrator that has 2+ apps does not re-check the medios already added.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Re-check when switching to an integrator with 2+ apps", "issue": "Steps: VPOS, Equinoccio Agency (C2P=C), add Pago C2P, then choose 'Telecomunicaciones Rocarli C.A' (2 CR apps), then pick app 'CCSM v1.0' (C2P='P'). NO dialog appears and C2P stays unflagged. RCA in Quotes.jsx ~1189-1192: onSelectIntegratorName (QuoteWizardDialog.jsx:974) sets integrator_id='' when the integrator has several apps. The effect then runs prevIntegratorRef.current = '' before its early return. When the user picks the app, prev is '' and the effect returns without checking anything. This affects every multi-app integrator (AlphaSoft, Galac, HL Sistemas, Rocarli, 3MIT, Corporación 3DLink, ...). Suggested fix: do not overwrite the ref with an empty value, e.g. `if (!curr) return; const prev = prevIntegratorRef.current; prevIntegratorRef.current = curr; if (!prev || prev === curr) return;`. Changing the app within the same integrator works: CCSM v1.0 → CCSM v2.0 opened the dialog.", "affected_selectors": ["select-integrator", "select-integrator-app", "cert-warning-dialog"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix prevIntegratorRef in the Re-validación useEffect (Quotes.jsx ~1189) so the intermediate integrator_id='' (multi-app integrator chosen, app not yet picked) does not reset the previous integrator. Without this, switching to any multi-app integrator skips the re-check.",
+    "Optional: switching to 'Sin integrador' returns early (no app is found), so items marked Pendiente keep the pending badge/observación. Decide whether the mark should be cleared or kept.",
+    "Optional: after Quitar in VPOS, the 'Configuración Medio de Pago / Banco en MServer' (Auto) setup row stays even when no medio is left. Check that this matches the manual-delete behaviour.",
+    "Optional: applyRecheck(keep=false) always runs setPgShowRecurringTable(false), even when only VPOS items were removed. Harmless, but it could be limited to PG removals."
+  ],
+  "critical_code_review_comments": [
+    "Re-validación effect: the ref is updated before the empty-value guard. This is the root cause of the multi-app bug above.",
+    "An app with cert 'N/A' (Rocarli CCSM v2.0) is treated as uncertified and triggers the recheck. This matches the 'not C/R' rule already noted in iteration_414; confirm it is the intended behaviour.",
+    "Editing a quote sets prevIntegratorRef from quote.integrator_id (Quotes.jsx:3992), which correctly avoids a false dialog on load. Not exercised, because opening real quotes for editing was out of scope."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "All requested scenarios pass (VPOS keep/remove/reverse, PG keep/remove/reverse, no dialog on first or same pick). One additional edge case fails (multi-app integrator)."},
+  "seed_data_creation": "None. Nothing was saved; all non-GET API calls were blocked by the route guard.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Same setup as iteration_414. The quote type option text is 'VPOS (Cajas)' or 'Payment Gateway'. For VPOS: scope-level-RIF, first scope-rifs-check-*, wait for scope-store-check-* and call .check(), fill scope-store-boxes-* with 1, sponsor-type-CLIENTE, select-integrator (+ integrator-search-input), select-bank 'Banco Activo', multi-product-trigger → multi-product-item-Pago C2P → multi-product-add-btn. For PG: select-client first option, pg-select-bank 'Banco Mercantil', multi-product-item-Pago C2P (PG). Pending badge: additional-pending-cert-*. PG observación: pg-setup-obs-*. To retest the multi-app bug, go Equinoccio → 'Telecomunicaciones Rocarli C.A' → select-integrator-app 'CCSM v1.0'; the dialog is expected."
+}
