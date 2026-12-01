@@ -3,7 +3,7 @@ import { GitBranch, Tag, FileText, MapPin, ArrowRight } from 'lucide-react';
 import { sortTree } from './scopeUtils';
 
 // Estructura completa definida en la cotización (Multi Marca / Multi RIF / Multitienda).
-export const ScopeTreePhase = ({ scope, onContinue }) => {
+export const ScopeTreePhase = ({ scope, onContinue, onBack }) => {
   const { tipologia, tree, desglose, total } = scope;
   const byBrand = sortTree(tree).reduce((m, r) => {
     const k = r.marca_name || 'Sin marca';
@@ -36,9 +36,12 @@ export const ScopeTreePhase = ({ scope, onContinue }) => {
       </div>
       <div className="flex items-center justify-between shrink-0">
         <p className="text-sm text-slate-700">Total Cajas: <span className="font-bold" data-testid="scope-phase-total">{total}</span>{!desglose && <span className="text-xs text-slate-400"> (carga global)</span>}</p>
+        <div className="flex gap-2">
+        {onBack && <Button variant="outline" onClick={onBack} data-testid="scope-phase-cancel-btn">Cancelar</Button>}
         <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={onContinue} data-testid="scope-phase-continue-btn">
           Continuar <ArrowRight size={14} className="ml-1.5" />
         </Button>
+        </div>
       </div>
     </div>
   );

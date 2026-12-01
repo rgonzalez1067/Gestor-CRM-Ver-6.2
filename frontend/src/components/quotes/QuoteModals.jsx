@@ -306,6 +306,14 @@ export const QuoteModals = ({ ctx }) => {
   // Catálogos maestros para el flujo "Enviar a Implementación" (Fase 2):
   // Servidores y Impresoras Fiscales. Se cargan al abrir el diálogo.
   const [catalogServers, setCatalogServers] = useState([]);
+  // Verificación antes de avanzar en cada paso de "Enviar a Implementación".
+  const [stepConfirm, setStepConfirm] = useState(null);
+  const confirmNext = (title, description, onConfirm, confirmLabel = 'Sí, continuar') => setStepConfirm({ title, description, onConfirm, confirmLabel });
+  const storesSummary = () => {
+    const boxes = multistoreStores.reduce((a, st) => a + (parseInt(st.box_count) || 0), 0);
+    return `${multistoreStores.length} sucursal(es) con un total de ${boxes} caja(s)`;
+  };
+  const selectedSerialsCount = () => Object.values(pymePinpadSerialsSelected || {}).filter(Boolean).length;
   const [catalogFiscalPrinters, setCatalogFiscalPrinters] = useState([]);
   const [catalogEconomicGroups, setCatalogEconomicGroups] = useState([]);
   useEffect(() => {
@@ -862,7 +870,7 @@ export const QuoteModals = ({ ctx }) => {
                           return;
                         }
                         // Volver al paso anterior: pinpad_selection si seleccionó Sí, pinpad_question si No
-                        setMultistorePhase(pymeNeedsPinpads ? 'pinpad_selection' : 'pinpad_question');
+                        setMultistorePhase('fiscal_printer');
                       }}
                       data-testid="consolidated-back-btn"
                     >
@@ -871,7 +879,9 @@ export const QuoteModals = ({ ctx }) => {
                     <Button
                       className="bg-blue-600 hover:bg-blue-700 text-white"
                       size="sm"
-                      onClick={handleConsolidatedContinue}
+                      onClick={() => confirmNext('¿Confirma los Datos Técnicos?',
+                        `Servidor: ${pymeServerName === 'Otro' ? pymeServerCustom.trim() : pymeServerName} · Grupo Económico: ${economicGroup || 'Sin grupo'} · Nombre de Fantasía: ${fantasyName || '(hereda el Nombre del Comercio)'}. Estos datos se archivan en la Ficha Técnica.`,
+                        handleConsolidatedContinue)}
                       disabled={!pymeServerName || (pymeServerName === 'Otro' && !pymeServerCustom.trim())}
                       data-testid="consolidated-continue-btn"
                     >
@@ -915,7 +925,9 @@ export const QuoteModals = ({ ctx }) => {
                     <Button
                       className="bg-blue-600 hover:bg-blue-700 text-white"
                       size="sm"
-                      onClick={handleConfirmImplementerAdvance}
+                      onClick={() => confirmNext('¿Confirma el envío a Implementación?',
+                        `Se creará el proyecto ${confirmImplementerInfo?.name ? `asignado a ${confirmImplementerInfo.name}` : 'en estado "Pendiente por Asignar"'} y la cotización pasará al Histórico. Esta acción no se puede deshacer desde este asistente.`,
+                        handleConfirmImplementerAdvance, 'Sí, enviar a Implementación')}
                       disabled={confirmImplementerInfo?.loading}
                       data-testid="confirm-implementer-advance-btn"
                     >
@@ -932,7 +944,7 @@ export const QuoteModals = ({ ctx }) => {
                   <p className="text-xs text-slate-400">Seleccione cómo se proveerán los seriales de los equipos.</p>
                   <div className="space-y-2.5">
                     {/* Opción 1: Sí (carga inmediata desde inventario) */}
-                    <button onClick={() => handlePymePinpadAnswer(true)}
+                    <button onClick={() => confirmNext('¿Requiere Pinpads?', 'Confirma que la implementación requiere Pinpads y que dispone de los seriales para vincularlos desde el inventario.', () => handlePymePinpadAnswer(true))}
                       className="w-full p-3.5 rounded-lg border-2 border-slate-200 hover:border-emerald-400 hover:bg-emerald-50 transition-all text-left"
                       data-testid="pinpad-yes-btn">
                       <p className="text-sm font-bold text-emerald-700">Sí</p>
@@ -951,12 +963,12 @@ export const QuoteModals = ({ ctx }) => {
                     {serialsByOther && (
                       <div className="ml-3 pl-3 border-l-2 border-blue-200 space-y-2 py-1" data-testid="serials-provider-suboptions">
                         <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">¿Quién suministrará los seriales?</p>
-                        <button onClick={() => handleSerialsProvider('infra')}
+                        <button onClick={() => confirmNext('¿Confirma el proveedor de seriales?', 'Los seriales de los equipos serán suministrados por Infraestructura Mega Soft.', () => handleSerialsProvider('infra'))}
                           className="w-full p-2.5 rounded-lg border-2 border-slate-200 hover:border-indigo-400 hover:bg-indigo-50 transition-all text-left text-sm font-medium text-slate-700"
                           data-testid="serials-provider-infra-btn">
                           Infraestructura Mega Soft
                         </button>
-                        <button onClick={() => handleSerialsProvider('client')}
+                        <button onClick={() => confirmNext('¿Confirma el proveedor de seriales?', 'Los seriales de los equipos serán suministrados por el Cliente.', () => handleSerialsProvider('client'))}
                           className="w-full p-2.5 rounded-lg border-2 border-slate-200 hover:border-indigo-400 hover:bg-indigo-50 transition-all text-left text-sm font-medium text-slate-700"
                           data-testid="serials-provider-client-btn">
                           El cliente
@@ -970,7 +982,7 @@ export const QuoteModals = ({ ctx }) => {
                     )}
 
                     {/* Opción 3: No */}
-                    <button onClick={() => handlePymePinpadAnswer(false)}
+                    <button onClick={() => confirmNext('¿Continuar sin Pinpads?', 'Confirma que la implementación NO requiere Pinpads y continuará sin equipos.', () => handlePymePinpadAnswer(false))}
                       className="w-full p-3.5 rounded-lg border-2 border-slate-200 hover:border-slate-400 hover:bg-slate-50 transition-all text-left"
                       data-testid="pinpad-no-btn">
                       <p className="text-sm font-bold text-slate-700">No</p>
@@ -1086,7 +1098,11 @@ export const QuoteModals = ({ ctx }) => {
                     <Button variant="outline" size="sm" onClick={() => setMultistorePhase('pinpad_question')} data-testid="pinpad-selection-back-btn">
                       Atrás
                     </Button>
-                    <Button className="bg-blue-600 hover:bg-blue-700 text-white" size="sm" onClick={handlePymePinpadConfirm} data-testid="pinpad-confirm-btn">
+                    <Button className="bg-blue-600 hover:bg-blue-700 text-white" size="sm" onClick={() => confirmNext('¿Confirma los seriales seleccionados?',
+                      selectedSerialsCount() > 0
+                        ? `Se vincularán ${selectedSerialsCount()} serial(es) del modelo ${pymePinpadModels.find(m => m.hardware_id === pymePinpadSelectedModel)?.name || ''} al proyecto.`
+                        : 'No ha seleccionado ningún serial. El proyecto se creará sin seriales vinculados.',
+                      handlePymePinpadConfirm)} data-testid="pinpad-confirm-btn">
                       Continuar
                     </Button>
                   </div>
@@ -1145,13 +1161,13 @@ export const QuoteModals = ({ ctx }) => {
                       data-testid="fiscal-printer-input" />
                   </div>
                   <div className="flex gap-3 justify-between pt-2 border-t">
-                    <Button variant="outline" size="sm" onClick={() => setMultistoreDialogOpen(false)} data-testid="fiscal-printer-cancel-btn">
-                      Cancelar
+                    <Button variant="outline" size="sm" onClick={() => setMultistorePhase(pymeNeedsPinpads ? 'pinpad_selection' : 'pinpad_question')} data-testid="fiscal-printer-back-btn">
+                      Atrás
                     </Button>
                     <Button
                       className="bg-blue-600 hover:bg-blue-700 text-white"
                       size="sm"
-                      onClick={handleFiscalPrinterContinue}
+                      onClick={() => confirmNext('¿Confirma la Impresora Fiscal?', `Modelo: ${fiscalPrinterModel.trim()}. Si es distinto al de la ficha del cliente, la ficha se actualizará.`, handleFiscalPrinterContinue)}
                       disabled={!fiscalPrinterModel.trim()}
                       data-testid="fiscal-printer-continue-btn">
                       Continuar
@@ -1162,7 +1178,9 @@ export const QuoteModals = ({ ctx }) => {
                 {/* Bloque de selección de equipos removido (Feb 2026) */}
 
               {multistorePhase === 'scope_tree' && multistoreScope && (
-                <ScopeTreePhase scope={multistoreScope} onContinue={confirmScopeTree} />
+                <ScopeTreePhase scope={multistoreScope}
+                  onBack={() => setMultistoreDialogOpen(false)}
+                  onContinue={() => confirmNext('¿Confirma el alcance del proyecto?', `Tipología: ${multistoreScope.tipologia} · Total de cajas: ${multistoreScope.total}.`, confirmScopeTree)} />
               )}
 
               {/* Fase 1: Pregunta Multitienda (solo si NO hay distribución previa) */}
@@ -1171,10 +1189,13 @@ export const QuoteModals = ({ ctx }) => {
                   <p className="text-sm text-slate-600">¿Esta implementación es <strong>Multitienda</strong>?</p>
                   <p className="text-xs text-slate-400">Si el proyecto incluye múltiples sucursales o tiendas, seleccione &quot;Sí&quot; para registrar los datos de cada una.</p>
                   <div className="flex gap-3 justify-end pt-2">
-                    <Button variant="outline" onClick={() => handleMultistoreAnswer(false)} data-testid="multistore-no-btn">
+                    <Button variant="ghost" className="mr-auto" onClick={() => setMultistoreDialogOpen(false)} data-testid="multistore-ask-cancel-btn">
+                      Cancelar
+                    </Button>
+                    <Button variant="outline" onClick={() => confirmNext('¿Tienda única?', 'Confirma que la implementación NO es Multitienda (una sola sucursal).', () => handleMultistoreAnswer(false))} data-testid="multistore-no-btn">
                       No, tienda única
                     </Button>
-                    <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => handleMultistoreAnswer(true)} data-testid="multistore-yes-btn">
+                    <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => confirmNext('¿Es Multitienda?', 'Confirma que la implementación incluye varias sucursales. A continuación deberá registrar cada sucursal y sus cajas.', () => handleMultistoreAnswer(true))} data-testid="multistore-yes-btn">
                       <Store size={14} className="mr-1.5" />
                       Sí, Multitienda
                     </Button>
@@ -1257,10 +1278,13 @@ export const QuoteModals = ({ ctx }) => {
                             <span>Cajas Distribuidas: {sum} / Cantidad Inicial Obligatoria: {initial}</span>
                             {balanced ? <CheckCircle size={16} className="shrink-0" /> : <AlertTriangle size={16} className="shrink-0" />}
                           </div>
-                          <div className="flex gap-3 justify-end">
+                          <div className="flex gap-3 justify-between">
+                            <Button variant="outline" size="sm" onClick={() => setMultistorePhase('ask')} data-testid="inherited-back-btn">
+                              Atrás
+                            </Button>
                             <Button
                               className="bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
-                              onClick={confirmInheritedStores}
+                              onClick={() => confirmNext('¿Confirma la distribución de sucursales?', `${storesSummary()}.`, confirmInheritedStores)}
                               disabled={structInvalid}
                               data-testid="inherited-confirm-btn"
                             >
@@ -1362,11 +1386,11 @@ export const QuoteModals = ({ ctx }) => {
                             <Button
                               className="bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50"
                               disabled={multistoreStores.length === 0}
-                              onClick={confirmMultistore}
+                              onClick={() => confirmNext('¿Confirma la distribución de sucursales?', `${storesSummary()}.`, confirmMultistore)}
                               data-testid="multistore-confirm-btn"
                             >
                               <Send size={14} className="mr-1.5" />
-                              Confirmar y Enviar ({multistoreStores.length} tienda{multistoreStores.length !== 1 ? 's' : ''})
+                              Continuar ({multistoreStores.length} tienda{multistoreStores.length !== 1 ? 's' : ''})
                             </Button>
                           </div>
                         </div>
@@ -1377,6 +1401,25 @@ export const QuoteModals = ({ ctx }) => {
               )}
             </DialogContent>
           </Dialog>
+
+          <AlertDialog open={!!stepConfirm} onOpenChange={(o) => !o && setStepConfirm(null)}>
+            <AlertDialogContent data-testid="impl-step-confirm-dialog">
+              <AlertDialogHeader>
+                <AlertDialogTitle data-testid="impl-step-confirm-title">{stepConfirm?.title}</AlertDialogTitle>
+                <AlertDialogDescription data-testid="impl-step-confirm-description">{stepConfirm?.description}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel data-testid="impl-step-confirm-cancel">No, revisar</AlertDialogCancel>
+                <AlertDialogAction
+                  className="bg-blue-600 hover:bg-blue-700"
+                  onClick={() => { const fn = stepConfirm?.onConfirm; setStepConfirm(null); fn && fn(); }}
+                  data-testid="impl-step-confirm-ok"
+                >
+                  {stepConfirm?.confirmLabel}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
 
           {/* Sub-modal jerárquico: Banco proveedor de seriales (Procesador → Banco) */}
           <Dialog open={serialsBankModal.open} onOpenChange={(o) => !o && setSerialsBankModal({ open: false, processor: null })}>
@@ -1403,7 +1446,7 @@ export const QuoteModals = ({ ctx }) => {
                         <button
                           key={b.bank_id}
                           type="button"
-                          onClick={() => handleSerialsBankSelect(b)}
+                          onClick={() => (b.type === 'Procesador' ? handleSerialsBankSelect(b) : confirmNext('¿Confirma el proveedor de seriales?', `Los seriales de los equipos serán suministrados por ${b.name}.`, () => handleSerialsBankSelect(b)))}
                           className="w-full text-left px-3 py-2.5 rounded-lg border-2 border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/60 transition-all text-sm font-medium text-slate-700 flex items-center justify-between"
                           data-testid={`serials-bank-${b.bank_id}`}
                         >
@@ -1435,7 +1478,7 @@ export const QuoteModals = ({ ctx }) => {
                             <button
                               key={b.bank_id}
                               type="button"
-                              onClick={() => handleSerialsLinkedBankSelect(serialsBankModal.processor, b)}
+                              onClick={() => confirmNext('¿Confirma el proveedor de seriales?', `Los seriales de los equipos serán suministrados por ${serialsBankModal.processor.name} - ${b.name}.`, () => handleSerialsLinkedBankSelect(serialsBankModal.processor, b))}
                               className="w-full text-left px-3 py-2.5 rounded-lg border-2 border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/60 transition-all text-sm font-medium text-slate-700 flex items-center justify-between"
                               data-testid={`serials-bank-linked-${b.bank_id}`}
                             >
