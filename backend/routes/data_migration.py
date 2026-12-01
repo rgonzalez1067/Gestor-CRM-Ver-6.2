@@ -2947,6 +2947,9 @@ def _restore_full_backup_sync(path, mode: str, selected, selective: bool, caller
             segments = manifest.get("segments", [])
             for c in manifest.get("collections", []):
                 backup_cols.add(c["name"])
+            _rjob_update(sdb, job_id, expected_collections=[
+                {"name": c["name"], "count": c.get("count", 0)} for c in manifest.get("collections", [])],
+                excluded_masters=manifest.get("excluded_masters", []))
 
             # 1) Validación de integridad (checksums) de TODOS los segmentos
             #    ANTES de iniciar la inyección de datos.
@@ -2992,10 +2995,14 @@ def _restore_full_backup_sync(path, mode: str, selected, selective: bool, caller
                                 coll.insert_many(batch, ordered=False, bypass_document_validation=True)
                                 inserted += len(batch)
                                 batch = []
+                                _rjob_update(sdb, job_id, current_collection=cname, current_part=part["part"],
+                                             current_inserted=restored_counts.get(cname, 0) + inserted)
                         if batch:
                             coll.insert_many(batch, ordered=False, bypass_document_validation=True)
                             inserted += len(batch)
                     restored_counts[cname] = restored_counts.get(cname, 0) + inserted
+                    _rjob_update(sdb, job_id, current_collection=cname, current_part=part["part"],
+                                 current_inserted=restored_counts[cname])
                 completed.add(seg["index"])
                 del data, inner
                 gc.collect()
@@ -3043,6 +3050,7 @@ def _restore_full_backup_sync(path, mode: str, selected, selective: bool, caller
                 backup_cols.add(cname)
                 if selective and cname not in selected:
                     continue
+                _rjob_update(sdb, job_id, status="restoring", current_collection=cname, current_inserted=0)
                 coll = sdb[cname]
                 coll.drop()
                 inserted = 0
@@ -3085,6 +3093,7 @@ def _restore_full_backup_sync(path, mode: str, selected, selective: bool, caller
                             coll.insert_many(b, ordered=False, bypass_document_validation=True)
                             inserted += len(b)
                 summary.append({"name": cname, "restored": inserted})
+                _rjob_update(sdb, job_id, summary=summary, current_inserted=inserted)
 
             if mode == "replace" and not selective:
                 protected = backup_cols | _LOGIN_PROTECT
@@ -3156,6 +3165,11 @@ def _run_restore_job_sync(restore_job_id, mode, selected, selective, caller_toke
         sclient.close()
 
 
+_RUNNING_RESTORES: set = set()
+_ACTIVE_RESTORE_STATUSES = ("queued", "validating", "restoring")
+_STALL_SECONDS = 300
+
+
 async def _launch_restore_job(restore_job_id):
     """Lanza el runner en un hilo. Limpia el buffer de subida SOLO si terminó
     con éxito (para permitir reanudar en caso de error)."""
@@ -3163,12 +3177,16 @@ async def _launch_restore_job(restore_job_id):
     if not job:
         return
     selected = set(job.get("selected") or []) or None
-    await asyncio.to_thread(
-        _run_restore_job_sync, restore_job_id, job.get("mode"), selected,
-        bool(job.get("selective")), job.get("caller_token"),
-        {"user_id": job.get("user_id"), "email": job.get("email")},
-        db.name, job.get("gridfs_id"),
-    )
+    _RUNNING_RESTORES.add(restore_job_id)
+    try:
+        await asyncio.to_thread(
+            _run_restore_job_sync, restore_job_id, job.get("mode"), selected,
+            bool(job.get("selective")), job.get("caller_token"),
+            {"user_id": job.get("user_id"), "email": job.get("email")},
+            db.name, job.get("gridfs_id"),
+        )
+    finally:
+        _RUNNING_RESTORES.discard(restore_job_id)
     final = await db.restore_jobs.find_one({"job_id": restore_job_id})
     if final and final.get("status") == "ready":
         await db.bitacora.insert_one({
@@ -3189,7 +3207,8 @@ async def _launch_restore_job(restore_job_id):
 
 
 async def _create_and_start_restore(*, source, gridfs_id, mode, collections, user, caller_token,
-                                     upload_id=None, source_exported_at=None, source_label=None):
+                                     upload_id=None, source_exported_at=None, source_label=None,
+                                     expected_collections=None, excluded_masters=None):
     selected = None
     if collections:
         try:
@@ -3217,7 +3236,11 @@ async def _create_and_start_restore(*, source, gridfs_id, mode, collections, use
         "completed_segments": [],
         "collections_started": [],
         "summary": [],
+        "expected_collections": [{"name": c.get("name"), "count": c.get("count", 0)}
+                                 for c in (expected_collections or []) if c.get("name")],
+        "excluded_masters": excluded_masters or [],
         "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat(),
     })
     asyncio.create_task(_launch_restore_job(restore_job_id))
     return restore_job_id
@@ -3241,6 +3264,7 @@ async def full_backup_restore(
         source="file-upload", gridfs_id=gid, mode=mode, collections=collections,
         user=user, caller_token=caller_token, upload_id=upload_id,
         source_exported_at=meta.get("exported_at"), source_label=meta.get("db_name"),
+        expected_collections=meta.get("collections"), excluded_masters=meta.get("excluded_masters"),
     )
     return {"status": "started", "restore_job_id": restore_job_id, "schema_version": meta.get("schema_version")}
 
@@ -3255,7 +3279,90 @@ async def full_backup_restore_status(job_id: str, authorization: Optional[str] =
     )
     if not job:
         raise HTTPException(status_code=404, detail="Restauración no encontrada")
+    return _with_stall_info(job)
+
+
+def _with_stall_info(job: dict) -> dict:
+    """Marca 'stalled' si el job figura activo pero su proceso ya no existe
+    (reinicio del servidor / falta de memoria) o no reporta avance hace >5 min."""
+    job["stalled"] = False
+    if job.get("status") in _ACTIVE_RESTORE_STATUSES:
+        last = job.get("updated_at") or job.get("created_at")
+        try:
+            age = (datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds()
+        except Exception:
+            age = 0
+        job["seconds_since_update"] = int(age)
+        if job.get("job_id") not in _RUNNING_RESTORES or age > _STALL_SECONDS:
+            job["stalled"] = True
+            job["stall_reason"] = ("El proceso de restauración ya no está activo (el servidor se reinició o se quedó sin memoria)"
+                                   if job.get("job_id") not in _RUNNING_RESTORES
+                                   else f"Sin avance desde hace {int(age // 60)} min")
     return job
+
+
+@router.get("/admin/full-backup/restore-jobs/latest")
+async def full_backup_restore_latest_job(authorization: Optional[str] = Header(None)):
+    """Última restauración registrada (para retomar el monitoreo tras recargar la página)."""
+    await _require_admin(authorization)
+    job = await db.restore_jobs.find_one({}, {"_id": 0, "caller_token": 0, "gridfs_id": 0}, sort=[("created_at", -1)])
+    return {"job": _with_stall_info(job) if job else None}
+
+
+# Colecciones que cambian solas durante/después de restaurar: no se comparan.
+_VALIDATION_VOLATILE = {"user_sessions", "restore_jobs", "backup_jobs", "audit_trails", "_migrations", "migrations",
+                        "fb_upload_chunks", "fb_uploads", "upload_chunks", "email_logs", "notifications",
+                        "login_attempts", "recepcion_counters"}
+
+
+@router.get("/admin/full-backup/restore-validation")
+async def full_backup_restore_validation(job_id: Optional[str] = None, authorization: Optional[str] = Header(None)):
+    """Compara, colección por colección, los documentos que trae el respaldo
+    (manifiesto) contra los que existen hoy en la base de datos."""
+    await _require_admin(authorization)
+    q = {"job_id": job_id} if job_id else {}
+    job = await db.restore_jobs.find_one(q, {"_id": 0, "caller_token": 0}, sort=[("created_at", -1)])
+    if not job:
+        raise HTTPException(status_code=404, detail="No hay restauraciones registradas para validar")
+    expected = job.get("expected_collections")
+    excluded_masters = job.get("excluded_masters") or []
+    if not expected and job.get("gridfs_id"):
+        try:
+            meta = await asyncio.to_thread(_read_backup_manifest_sync, job["gridfs_id"], db.name)
+            expected = [{"name": c.get("name"), "count": c.get("count", 0)} for c in (meta.get("collections") or [])]
+            excluded_masters = meta.get("excluded_masters") or excluded_masters
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[restore-validation] manifiesto no disponible: {e}")
+    if not expected:
+        raise HTTPException(status_code=409, detail="El respaldo de esta restauración ya no está disponible en el servidor; no se puede comparar.")
+    selected = set(job.get("selected") or [])
+    rows, totals = [], {"ok": 0, "incompleta": 0, "faltante": 0, "excedente": 0, "omitida": 0, "variable": 0}
+    for c in sorted(expected, key=lambda x: x["name"]):
+        name, exp = c["name"], int(c.get("count") or 0)
+        act = await db[name].estimated_document_count() if exp > 50000 else await db[name].count_documents({})
+        if job.get("selective") and name not in selected:
+            st = "omitida"
+        elif name in _VALIDATION_VOLATILE:
+            st = "variable"
+        elif act == exp:
+            st = "ok"
+        elif act == 0 and exp > 0:
+            st = "faltante"
+        elif act < exp:
+            st = "incompleta"
+        else:
+            st = "excedente"
+        totals[st] += 1
+        rows.append({"name": name, "expected": exp, "actual": act, "difference": act - exp, "status": st})
+    return {
+        "job_id": job.get("job_id"), "job_status": job.get("status"), "mode": job.get("mode"),
+        "created_at": job.get("created_at"), "finished_at": job.get("finished_at"),
+        "source_exported_at": job.get("source_exported_at"), "error": job.get("error"),
+        "current_collection": job.get("current_collection"),
+        "totals": totals, "collections": rows,
+        "excluded_masters": excluded_masters,
+        "all_ok": totals["incompleta"] == 0 and totals["faltante"] == 0,
+    }
 
 
 @router.post("/admin/full-backup/restore-resume")
@@ -3268,6 +3375,8 @@ async def full_backup_restore_resume(job_id: str = Form(...), authorization: Opt
         raise HTTPException(status_code=404, detail="Restauración no encontrada")
     if job.get("status") == "ready":
         return {"status": "ready", "message": "La restauración ya había finalizado."}
+    if job_id in _RUNNING_RESTORES:
+        raise HTTPException(status_code=409, detail="La restauración sigue en ejecución; espere o valide su avance.")
     if not job.get("gridfs_id"):
         raise HTTPException(status_code=400, detail="No se puede reanudar: el respaldo fuente ya no está disponible.")
     await db.restore_jobs.update_one({"job_id": job_id}, {"$set": {"status": "queued", "error": None}})
@@ -3322,6 +3431,7 @@ async def full_backup_restore_from_server(
         source="server-gridfs", gridfs_id=job.get("gridfs_id"), mode=mode, collections=collections,
         user=user, caller_token=caller_token, upload_id=None,
         source_exported_at=job.get("exported_at"), source_label=job.get("filename"),
+        expected_collections=job.get("manifest_collections"), excluded_masters=job.get("excluded_masters"),
     )
     return {"status": "started", "restore_job_id": restore_job_id, "schema_version": job.get("schema_version", 1)}
 

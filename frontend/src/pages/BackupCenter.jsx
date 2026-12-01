@@ -6,6 +6,7 @@ import api from '../utils/api';
 import { ContingencyAttachmentsExport } from '../components/ContingencyAttachmentsExport';
 import { FilesBackupCard } from '../components/backup/FilesBackupCard';
 import { ScheduledBackupsCard } from '../components/backup/ScheduledBackupsCard';
+import { RestoreValidationDialog } from '../components/backup/RestoreValidationDialog';
 import { Button } from '../components/ui/button';
 import { Checkbox } from '../components/ui/checkbox';
 import { Badge } from '../components/ui/badge';
@@ -74,6 +75,9 @@ export default function BackupCenter() {
   const [dbFileMeta, setDbFileMeta] = useState(null); // { filename, exported_at, size_bytes } del archivo subido
   const [dbUploadPct, setDbUploadPct] = useState(0); // % de subida del ZIP al servidor
   const [dbRestoreJobId, setDbRestoreJobId] = useState(null); // job de restauración async (para reanudar)
+  const [dbRestoreLive, setDbRestoreLive] = useState(null); // colección en curso
+  const [validationOpen, setValidationOpen] = useState(false);
+  const [validationJobId, setValidationJobId] = useState(null);
   const [dbRestoreErr, setDbRestoreErr] = useState(null); // error de restauración (habilita reanudar)
   const [bkGroups, setBkGroups] = useState(null);
   const [bkGroupsLoading, setBkGroupsLoading] = useState(false);
@@ -357,6 +361,13 @@ export default function BackupCenter() {
       }
       const total = st.total_segments || 0;
       const done = (st.completed_segments || []).length;
+      setDbRestoreLive(st.current_collection ? { name: st.current_collection, inserted: st.current_inserted || 0 } : null);
+      setValidationJobId(restoreJobId);
+      if (st.stalled) {
+        setDbRestoreErr(`${st.stall_reason}. Última colección en proceso: ${st.current_collection || 'desconocida'}.`);
+        toast.error('La restauración se detuvo. Puede reanudarla o validar qué colecciones faltan.');
+        return;
+      }
       if (st.status === 'validating') setDbProgress(5);
       else setDbProgress(total ? Math.min(99, Math.round((done / total) * 100)) : 50);
       if (st.status === 'ready') {
@@ -543,6 +554,23 @@ export default function BackupCenter() {
   }, []);
 
   useEffect(() => { loadEntities(); loadHistory(); loadDbInfo(); }, [loadEntities, loadHistory, loadDbInfo]);
+
+  // Al abrir la página: retomar el monitoreo de la última restauración si quedó activa o detenida.
+  useEffect(() => {
+    api.get('/admin/full-backup/restore-jobs/latest').then(({ data }) => {
+      const job = data?.job;
+      if (!job) return;
+      setValidationJobId(job.job_id);
+      if (['queued', 'validating', 'restoring'].includes(job.status) && !job.stalled) {
+        setDbBusy('restore');
+        pollRestore(job.job_id).catch(() => {}).finally(() => setDbBusy(null));
+      } else if (job.stalled || job.status === 'error') {
+        setDbRestoreJobId(job.job_id);
+        setDbRestoreErr(job.stalled ? `${job.stall_reason}. Última colección en proceso: ${job.current_collection || 'desconocida'}.` : (job.error || 'Error durante la restauración'));
+      }
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const allSelected = entities.length > 0 && selected.size === entities.length;
   const someSelected = selected.size > 0 && !allSelected;
@@ -866,6 +894,11 @@ export default function BackupCenter() {
                   <span>{dbProgress}%</span>
                 </div>
                 <Progress value={dbProgress} className="h-2" />
+                {dbRestoreLive && (
+                  <p className="text-[11px] text-slate-500 mt-1" data-testid="full-backup-current-collection">
+                    Colección en curso: <span className="font-mono">{dbRestoreLive.name}</span> · {dbRestoreLive.inserted.toLocaleString('es')} documento(s) insertados
+                  </p>
+                )}
               </div>
             )}
 
@@ -886,6 +919,9 @@ export default function BackupCenter() {
                   data-testid="full-backup-resume-btn"
                 >
                   <DatabaseBackup size={14} className="mr-1.5" /> Reanudar restauración
+                </Button>
+                <Button size="sm" variant="outline" className="ml-2" onClick={() => setValidationOpen(true)} data-testid="full-backup-validate-btn-error">
+                  <Search size={14} className="mr-1.5" /> Validar colecciones
                 </Button>
               </div>
             )}
@@ -914,8 +950,17 @@ export default function BackupCenter() {
                   Origen: <strong>{dbRestoreResult.source_db}</strong>
                   {dbRestoreResult.source_exported_at ? ` · exportado ${new Date(dbRestoreResult.source_exported_at).toLocaleString('es')}` : ''}
                 </p>
+                <Button size="sm" variant="outline" className="mt-2" onClick={() => setValidationOpen(true)} data-testid="full-backup-validate-btn">
+                  <Search size={14} className="mr-1.5" /> Validar colecciones restauradas
+                </Button>
               </div>
             )}
+            {!dbRestoreResult && !dbRestoreErr && dbBusy !== 'restore' && validationJobId && (
+              <button type="button" onClick={() => setValidationOpen(true)} className="mt-3 text-xs text-indigo-700 hover:underline" data-testid="full-backup-validate-last-link">
+                Validar la última restauración (comparar respaldo vs. base de datos)
+              </button>
+            )}
+            <RestoreValidationDialog open={validationOpen} onClose={() => setValidationOpen(false)} jobId={validationJobId} />
           </div>
         </div>
 
