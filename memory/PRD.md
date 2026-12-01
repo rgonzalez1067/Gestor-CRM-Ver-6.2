@@ -5031,3 +5031,5 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 
 ## 2026-12-01 — Revalidación de certificación al cambiar Integrador/Aplicativo
 - useEffect en Quotes.jsx (prevIntegratorRef) revisa medios VPOS/MPOS y filas PG ya agregados; diálogo recheck (Mantener como Pendiente / Quitar de la cotización); limpia marca pendiente si el nuevo aplicativo sí certifica. Fix integradores multi-aplicativo (ref no se sobrescribe con vacío). QA iteration_415.
+
+## 2026-12-01 — Desvío de correos en Preview DESACTIVADO (EMAIL_REDIRECT_TO eliminado del .env; el código queda inactivo sin la variable)
