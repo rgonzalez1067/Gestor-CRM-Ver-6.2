@@ -62,6 +62,7 @@ export const Quotes = () => {
   const [integrators, setIntegrators] = useState([]); // Lista de integradores
   const [certLinks, setCertLinks] = useState([]);
   const [certWarn, setCertWarn] = useState(null);
+  const prevIntegratorRef = useRef('');
   const [pinpads, setPinpads] = useState([]); // Lista de pinpads (dispositivos tipo Pinpad)
   const [posDevices, setPosDevices] = useState([]); // Lista de POS (dispositivos tipo POS) para MPOS
   const [allHardware, setAllHardware] = useState([]); // Todos los dispositivos y accesorios
@@ -1181,6 +1182,65 @@ export const Quotes = () => {
     setPgFilteredProducts([]);
     setPgIsNewClient(true);
     setPgAccumulatedProducts('');
+  };
+
+  // Re-validación: al cambiar Integrador/Aplicativo se revisan los medios ya agregados.
+  useEffect(() => {
+    const prev = prevIntegratorRef.current;
+    const curr = quoteData.integrator_id || '';
+    prevIntegratorRef.current = curr;
+    if (!prev || !curr || prev === curr) return;
+    const app = integrators.find((i) => i.integrator_id === curr);
+    if (!app) return;
+    const vposNames = quoteData.additional_items.filter((i) => i.bank_id).map((i) => i.medio_pago_name);
+    const pgNames = pgSetupItems.filter((i) => !i.fixed && !i.express).map((i) => i.concepto);
+    const flaggedSet = new Set(findUncertified([...vposNames, ...pgNames], curr, integrators, certLinks).map((f) => f.medio));
+    // Los que estaban pendientes y ahora sí están certificados dejan de estarlo.
+    const cleared = [];
+    const items = quoteData.additional_items.map((i) => {
+      if (i.pendiente_certificacion && !flaggedSet.has(i.medio_pago_name)) { cleared.push(i.medio_pago_name); return { ...i, pendiente_certificacion: false }; }
+      return i;
+    });
+    const pgItems = pgSetupItems.map((i) => {
+      if (i.pendiente_certificacion && !flaggedSet.has(i.concepto)) {
+        cleared.push(i.concepto);
+        return { ...i, pendiente_certificacion: false, observacion: i.observacion === PENDING_CERT_TEXT ? '' : i.observacion };
+      }
+      return i;
+    });
+    if (cleared.length) {
+      setQuoteData((q) => ({ ...q, additional_items: items }));
+      setPgSetupItems(pgItems);
+      toast.success(`Certificado en el nuevo aplicativo: ${cleared.join(', ')}. Se quitó la marca de pendiente.`);
+    }
+    const flagged = findUncertified(
+      [...items.filter((i) => i.bank_id && !i.pendiente_certificacion).map((i) => i.medio_pago_name),
+       ...pgItems.filter((i) => !i.fixed && !i.express && !i.pendiente_certificacion).map((i) => i.concepto)],
+      curr, integrators, certLinks,
+    );
+    const uniq = flagged.filter((f, k) => flagged.findIndex((x) => x.medio === f.medio) === k);
+    if (uniq.length) setCertWarn({ kind: 'recheck', selected: [], flagged: uniq, integrator: app });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quoteData.integrator_id]);
+
+  const applyRecheck = (w, keep) => {
+    const names = new Set(w.flagged.map((f) => f.medio));
+    if (keep) {
+      setQuoteData((q) => ({ ...q, additional_items: q.additional_items.map((i) => (i.bank_id && names.has(i.medio_pago_name) ? { ...i, pendiente_certificacion: true } : i)) }));
+      setPgSetupItems((p) => p.map((i) => (!i.fixed && !i.express && names.has(i.concepto) ? { ...i, pendiente_certificacion: true, observacion: i.observacion || PENDING_CERT_TEXT } : i)));
+      return;
+    }
+    setQuoteData((q) => {
+      const removedIds = new Set(q.additional_items.filter((i) => i.bank_id && names.has(i.medio_pago_name)).map((i) => i.id));
+      return {
+        ...q,
+        additional_items: q.additional_items.filter((i) => !removedIds.has(i.id)),
+        recurring_basic_items: consolidateRecurringItems(q.recurring_basic_items.filter((r) => !removedIds.has(r.sourceServiceId))),
+      };
+    });
+    setPgSetupItems((p) => p.filter((i) => i.fixed || i.express || !names.has(i.concepto)));
+    setPgShowRecurringTable(false);
+    toast.info(`Se quitaron de la cotización: ${[...names].join(', ')}`);
   };
 
   // Handler para selección de integrador
@@ -3929,6 +3989,7 @@ export const Quotes = () => {
     
     // Precargar datos de la cotización en el formulario
     // Los items mantienen sus valores originales de cantidad_bancos
+    prevIntegratorRef.current = quote.integrator_id || '';
     setQuoteData({
       quote_type: quote.quote_type || 'VPOS',
       link_pago_variant: quote.link_pago_variant || 'link_pago',
@@ -4632,6 +4693,7 @@ export const Quotes = () => {
             warn={certWarn}
             onCancel={() => {
               const w = certWarn; setCertWarn(null);
+              if (w?.kind === 'recheck') { applyRecheck(w, false); return; }
               if (!w || w.kind === 'pg_single') { setPgSelectedMedioPago(''); return; }
               const rest = w.selected.filter((p) => !w.flagged.some((f) => f.medio === p.product_name));
               if (!rest.length) { if (w.kind === 'pg') { setPgSelectedBankId(''); setPgFilteredProducts([]); } return; }
@@ -4639,6 +4701,7 @@ export const Quotes = () => {
             }}
             onAccept={() => {
               const w = certWarn; setCertWarn(null);
+              if (w.kind === 'recheck') { applyRecheck(w, true); return; }
               if (w.kind === 'pg_single') { addPgSetupItem({ skipCheck: true, pending: true }); return; }
               (w.kind === 'pg' ? addMultiplePgSetupItems : addMultipleMediosPago)(w.selected, { skipCheck: true, pendingNames: w.flagged.map((f) => f.medio) });
             }}

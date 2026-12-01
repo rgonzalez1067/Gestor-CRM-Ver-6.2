@@ -39,13 +39,17 @@ export const CertWarningDialog = ({ warn, onCancel, onAccept }) => (
               <li>Integrador: <b>{warn?.integrator?.name || '—'}</b></li>
               <li>Aplicativo: <b>{warn?.integrator?.app_name || '—'}</b></li>
             </ul>
-            <p>¿Desea incluir {warn?.flagged.length > 1 ? 'estos Medios de Pago' : 'este Medio de Pago'} en la cotización bajo condición de certificación pendiente?</p>
+            {warn?.kind === 'recheck' ? (
+              <p data-testid="cert-warning-recheck-text">Cambió el Integrador/Aplicativo y {warn.flagged.length > 1 ? 'estos Medios de Pago ya agregados no están certificados' : 'este Medio de Pago ya agregado no está certificado'}. ¿Desea mantener{warn.flagged.length > 1 ? 'los' : 'lo'} en la cotización como certificación pendiente o quitar{warn.flagged.length > 1 ? 'los' : 'lo'}?</p>
+            ) : (
+              <p>¿Desea incluir {warn?.flagged.length > 1 ? 'estos Medios de Pago' : 'este Medio de Pago'} en la cotización bajo condición de certificación pendiente?</p>
+            )}
           </div>
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
-        <AlertDialogCancel onClick={onCancel} data-testid="cert-warning-cancel">Cancelar / No Agregar</AlertDialogCancel>
-        <AlertDialogAction onClick={onAccept} className="bg-amber-600 hover:bg-amber-700" data-testid="cert-warning-accept">Sí, Agregar como Pendiente</AlertDialogAction>
+        <AlertDialogCancel onClick={onCancel} data-testid="cert-warning-cancel">{warn?.kind === 'recheck' ? 'Quitar de la cotización' : 'Cancelar / No Agregar'}</AlertDialogCancel>
+        <AlertDialogAction onClick={onAccept} className="bg-amber-600 hover:bg-amber-700" data-testid="cert-warning-accept">{warn?.kind === 'recheck' ? 'Mantener como Pendiente' : 'Sí, Agregar como Pendiente'}</AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>
