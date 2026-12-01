@@ -5023,3 +5023,8 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 
 ## 2026-12-01 — Enviar a Implementación: verificación y Atrás en cada paso
 - QuoteModals: stepConfirm/confirmNext (AlertDialog impl-step-confirm-dialog) en cada avance; Atrás en fiscal_printer, inherited, ask/scope (Cancelar); consolidated Atrás → fiscal_printer; pinpad_question Atrás vuelve a inherited/collect según origen. QA iteration_413 100%.
+
+## 2026-12-01 — Validación de certificación en cotizador ampliada a PG
+- CertWarningDialog.norm ignora "(PG)", acentos y puntos finales → variantes PG validan contra el mismo Producto de Integración (1 medio por producto).
+- PG: addMultiplePgSetupItems/addPgSetupItem disparan la advertencia; aceptar añade observación "Pendiente por certificación del Integrador" + pendiente_certificacion.
+- Causa raíz en Preview: tras restaurar Docker, 21/22 productos sin Medio de Pago vinculado (catálogo resembrado). Usuario los vincula manualmente. QA iteration_414 OK (VPOS, MPOS, PG).

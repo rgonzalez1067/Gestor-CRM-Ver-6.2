@@ -1,0 +1,26 @@
+{
+  "summary": "Frontend-only, read-only test of the 'producto no certificado' warning (cert-warning-dialog) in the Nueva Implementación wizard. A Playwright route guard blocked every non-GET /api call. None were attempted (blocked list empty in every run), so no quote was saved and no integrators or products were changed. All 4 requested scenarios PASS, plus an MPOS check. VPOS: Boyer León & Asociados / Odoo Versión 16, bank Banco Activo. Picking 'Pago C2P' + 'Cambio Pago Movil' opens the dialog, which names the medio, the product (C2P), the integrator and the app. Cancelar only drops C2P and still adds Cambio Pago Movil. Sí, Agregar shows C2P with the badge 'Pendiente por certificación del Integrador' and adds its linked recurring 'Pago C2P Recurrente'. PG: Avanti By Frigilux C.A. / Avanti Payments V1.0, C2P='P'. Boyer cannot be used here because it is integration_type CR and does not appear in the PG integrator list. On Banco Mercantil, 'Pago C2P (PG)' + 'Debito Inmediato (PG)' opens the dialog. Cancel adds only Debito Inmediato. Accept on Banplus adds 'Pago C2P (PG)' with observación 'Pendiente por certificación del Integrador'. Cancel on Banco Nacional de Crédito with only C2P selected adds nothing and resets the bank. So the '(PG)' name validates against the same product. Certified apps show no warning: VPOS Equinoccio Agency / Odoo 16 (C2P='C') and PG Binaural C.A / Odoo 16 (C2P='C') add C2P normally. MPOS: Corporación XETUX / Xetux V2.0 (C2P='P'). Boyer cannot be used because it is not an MP integrator. Cancel does not add C2P, and Accept adds it with the pending badge.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: also check certification when the integrator/app is changed after medios have been added. Today, items added under a certified app stay unflagged if the user switches to an uncertified app.",
+    "Optional: decide whether a cert status of 'N/A' or no status should warn. findUncertified flags anything that is not C/R, so 'N/A' integrators like Bigwise Slive PAY get the warning.",
+    "Optional cleanup: addMedioPagoItem (Quotes.jsx ~1198) has no cert check and is not called anywhere in the UI (dead code). Remove it or add the check."
+  ],
+  "critical_code_review_comments": [
+    "CertWarningDialog.jsx comment says \"NO está en 'C'\", but the code accepts 'C' or 'R'. Behaviour matches the requirement; only the comment is stale.",
+    "The '— (Pendiente por certificación del Integrador)' text comes from pendLabel() only when building the submit/PDF payload (Quotes.jsx ~1891-2255). The wizard shows a PendingCertBadge instead. The saved/PDF label was NOT verified because saving was not allowed.",
+    "Not verified: an edited quote restoring pendiente_certificacion. The backend model has the field (models.py:602)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100% (VPOS cancel/accept, PG cancel/accept/all-flagged cancel, VPOS+PG certified no-warning, MPOS cancel/accept)"},
+  "seed_data_creation": "None. Nothing was saved; all non-GET API calls were blocked.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Auth: run localStorage.setItem('session_token', <contents of /tmp/tok>), reload and wait 8s. Then go to /quotes, retrying the goto because it sometimes redirects to /dashboard, and press Enter to dismiss the alert. Wizard: create-quote-button -> new-impl-pyme -> select-quote-type. VPOS/MPOS also need: select-pricing-model (first option), scope-level-RIF, the first scope-rifs-check-*, the first scope-store-check-* plus scope-store-boxes-* = 1, and sponsor-type-CLIENTE (auto-picks for a single RIF). Then select-integrator + integrator-search-input, select-bank, multi-product-trigger, multi-product-item-<name>, multi-product-add-btn. For PG, use select-client (first client-option-*), then pg-select-bank. The integrator list is filtered by integration_type: Boyer (CR) only shows for VPOS. Uncertified PG integrator: Avanti By Frigilux. Certified PG integrator: Binaural C.A. Uncertified MP integrator: Corporación XETUX. Certified VPOS integrator: Equinoccio Agency. Banks with 'Pago C2P (PG)': Mercantil, BNC, Banplus, Banesco, etc. Banco Activo has 'Pago C2P' (VPOS)."
+}
