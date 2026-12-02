@@ -5049,3 +5049,7 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 - operator_snapshot (usuario completo) guardado en restore_jobs al crear; _ensure_operator_access tras drop/parte de users/user_sessions/profiles, entre segmentos y al final (por user_id, por correo o re-inserción; sesión con expires_at 12h).
 - Startup: recover_operator_after_interrupted_restore re-inserta al admin si una restauración quedó interrumpida.
 - Stall detection compatible con varios workers (>90 s sin avance).
+
+## 2026-12-02 — Protección del administrador en restauraciones por grupo
+- Respaldo por grupos (full-backup con group_label, incl. usuarios_permisos) ya usa _ensure_operator_access.
+- Centro de Respaldos módulo Usuarios y Permisos (_apply_upsert_docs): omite docs con el correo del operador bajo otro user_id, no sobrescribe su clave/rol/estado/perfil/permisos, y en réplica exacta conserva su usuario y su perfil.

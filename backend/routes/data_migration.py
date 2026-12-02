@@ -374,6 +374,20 @@ async def _apply_upsert_docs(collection_name: str, key: str, docs: list, user: d
     inserted = updated = skipped = deleted = 0
     errors = []
 
+    # Protección del administrador que importa: su usuario y su perfil nunca se pierden,
+    # y no se crea un duplicado con su mismo correo bajo otro user_id.
+    op_email = (user.get("email") or "").strip().lower()
+    op_uid = user.get("user_id")
+    if collection_name == "users" and op_uid and op_email:
+        kept_docs = []
+        for d in docs:
+            if isinstance(d, dict) and (d.get("email") or "").strip().lower() == op_email and d.get(key) != op_uid:
+                skipped += 1
+                errors.append({"key": d.get(key), "reason": "operator_email_conflict",
+                               "detail": "Mismo correo del administrador que importa: se conserva su usuario actual"})
+                continue
+            kept_docs.append(d)
+        docs = kept_docs
     incoming_keys = [d[key] for d in docs if isinstance(d, dict) and d.get(key)]
     existing_docs = await collection.find({key: {"$in": incoming_keys}}, {"_id": 0}).to_list(None)
     existing_map = {e[key]: e for e in existing_docs}
@@ -394,6 +408,12 @@ async def _apply_upsert_docs(collection_name: str, key: str, docs: list, user: d
                     else:
                         doc.pop(f, None)
             kv = doc[key]
+            if collection_name == "users" and op_uid and kv == op_uid:
+                # Su propio usuario: no se le cambia clave, rol, estado, perfil ni permisos.
+                for f in ("password_hash", "password_changed_at", "must_change_password", "role", "active", "is_active",
+                          "account_status", "profile_id", "permissions", "menu_groups", "email",
+                          "failed_login_attempts", "locked_until", "failed_attempts"):
+                    doc.pop(f, None)
             if kv in existing_map:
                 original_created = existing_map[kv].get("created_at")
                 if original_created and not doc.get("created_at"):
@@ -418,6 +438,8 @@ async def _apply_upsert_docs(collection_name: str, key: str, docs: list, user: d
         keep = set(incoming_keys)
         if collection_name == "users" and user.get("user_id"):
             keep.add(user.get("user_id"))  # nunca borrar al admin que importa
+        if collection_name == "profiles" and user.get("profile_id"):
+            keep.add(user.get("profile_id"))  # ni su perfil
         del_res = await collection.delete_many({key: {"$nin": list(keep)}})
         deleted = del_res.deleted_count
 
