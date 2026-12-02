@@ -29,6 +29,7 @@ from pydantic import BaseModel
 from bson.json_util import dumps as bson_dumps, loads as bson_loads
 from fastapi import APIRouter, Header, HTTPException, UploadFile, File, Form, Body, Request
 import gzip
+import re
 from fastapi.responses import JSONResponse, StreamingResponse, FileResponse, Response
 from starlette.background import BackgroundTask
 
@@ -2086,6 +2087,43 @@ SEGMENT_MAX_BYTES = 50 * 1024 * 1024
 # que se está restaurando no las contenga. Garantiza que el login sobreviva a
 # una restauración modular (varios ZIP por grupo) o parcial.
 _LOGIN_PROTECT = {"users", "profiles"}
+_AUTH_COLLECTIONS = {"users", "user_sessions", "profiles"}
+
+
+def _ensure_operator_access(sdb, caller_token, snapshot: dict) -> bool:
+    """Garantiza que el administrador que ejecuta la restauración conserve su acceso
+    aunque el respaldo NO contenga su usuario (p. ej. respaldo de otro ambiente):
+      1) si su user_id existe en la base → se usa;
+      2) si existe un usuario con su mismo correo → la sesión se re-apunta a ese usuario;
+      3) si no → se re-inserta su usuario (snapshot tomado antes de iniciar).
+    Re-crea además su sesión (token) con vigencia de 12 h. Idempotente."""
+    if not snapshot or not snapshot.get("user_id"):
+        return False
+    try:
+        uid = snapshot["user_id"]
+        if not sdb.users.find_one({"user_id": uid}, {"_id": 1}):
+            email = (snapshot.get("email") or "").strip()
+            same = sdb.users.find_one({"email": {"$regex": f"^{re.escape(email)}$", "$options": "i"}},
+                                      {"_id": 0, "user_id": 1}) if email else None
+            if same:
+                uid = same["user_id"]
+            else:
+                doc = {k: v for k, v in snapshot.items() if k != "_id"}
+                doc["restored_operator"] = True
+                sdb.users.insert_one(doc)
+        if caller_token:
+            sdb.user_sessions.update_one(
+                {"session_token": caller_token},
+                {"$set": {"user_id": uid,
+                          "expires_at": (datetime.now(timezone.utc) + timedelta(hours=12)).isoformat(),
+                          "restored_after_full_backup": True},
+                 "$setOnInsert": {"created_at": datetime.now(timezone.utc).isoformat()}},
+                upsert=True,
+            )
+        return True
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[restore] no se pudo preservar el acceso del operador: {e}")
+        return False
 
 
 
@@ -2914,6 +2952,11 @@ def _rjob_update(sdb, job_id, **fields):
 
 
 def _restore_full_backup_sync(path, mode: str, selected, selective: bool, caller_token, user: dict, db_name: str, gridfs_id=None, job_id=None) -> dict:
+    from pymongo import MongoClient as _MC
+    _sdb0 = _MC(os.environ["MONGO_URL"])[db_name]
+    _jdoc = _sdb0.restore_jobs.find_one({"job_id": job_id}, {"operator_snapshot": 1}) if job_id else None
+    operator_snapshot = (_jdoc or {}).get("operator_snapshot") or (
+        _sdb0.users.find_one({"user_id": user.get("user_id")}, {"_id": 0}) if user.get("user_id") else None)
     """Restaura la BD desde el ZIP usando pymongo SÍNCRONO en un HILO aparte.
     Detecta el formato:
       - V2 SEGMENTADO (`backup_manifest.json`): valida el checksum de TODOS los
@@ -2982,6 +3025,8 @@ def _restore_full_backup_sync(path, mode: str, selected, selective: bool, caller
                         coll.drop()          # drop UNA sola vez por colección
                         started.add(cname)
                         restored_counts.setdefault(cname, 0)
+                        if cname in _AUTH_COLLECTIONS:
+                            _ensure_operator_access(sdb, caller_token, operator_snapshot)
                     pname = f"collections/{cname}.part{part['part']:04d}.jsonl"
                     inserted = 0
                     batch = []
@@ -3001,6 +3046,8 @@ def _restore_full_backup_sync(path, mode: str, selected, selective: bool, caller
                             coll.insert_many(batch, ordered=False, bypass_document_validation=True)
                             inserted += len(batch)
                     restored_counts[cname] = restored_counts.get(cname, 0) + inserted
+                    if cname in _AUTH_COLLECTIONS:
+                        _ensure_operator_access(sdb, caller_token, operator_snapshot)
                     _rjob_update(sdb, job_id, current_collection=cname, current_part=part["part"],
                                  current_inserted=restored_counts[cname])
                 completed.add(seg["index"])
@@ -3009,19 +3056,7 @@ def _restore_full_backup_sync(path, mode: str, selected, selective: bool, caller
                 # Mantener viva la sesión del operador entre segmentos: la
                 # restauración de `user_sessions` borraría su token; lo re-insertamos
                 # (idempotente) para que el sondeo de progreso no reciba 401.
-                if caller_token and user.get("user_id"):
-                    try:
-                        sdb.user_sessions.update_one(
-                            {"session_token": caller_token},
-                            {"$setOnInsert": {
-                                "user_id": user["user_id"],
-                                "created_at": datetime.now(timezone.utc).isoformat(),
-                                "restored_after_full_backup": True,
-                            }},
-                            upsert=True,
-                        )
-                    except Exception:
-                        pass
+                _ensure_operator_access(sdb, caller_token, operator_snapshot)
                 _rjob_update(sdb, job_id,
                              completed_segments=sorted(completed),
                              collections_started=sorted(started),
@@ -3093,6 +3128,8 @@ def _restore_full_backup_sync(path, mode: str, selected, selective: bool, caller
                             coll.insert_many(b, ordered=False, bypass_document_validation=True)
                             inserted += len(b)
                 summary.append({"name": cname, "restored": inserted})
+                if cname in _AUTH_COLLECTIONS:
+                    _ensure_operator_access(sdb, caller_token, operator_snapshot)
                 _rjob_update(sdb, job_id, summary=summary, current_inserted=inserted)
 
             if mode == "replace" and not selective:
@@ -3102,20 +3139,7 @@ def _restore_full_backup_sync(path, mode: str, selected, selective: bool, caller
                         sdb[cname].drop()
                         dropped_extra.append(cname)
 
-        session_preserved = False
-        if caller_token and user.get("user_id"):
-            try:
-                if sdb.users.find_one({"user_id": user["user_id"]}, {"_id": 0, "user_id": 1}) and \
-                        not sdb.user_sessions.find_one({"session_token": caller_token}):
-                    sdb.user_sessions.insert_one({
-                        "user_id": user["user_id"],
-                        "session_token": caller_token,
-                        "created_at": datetime.now(timezone.utc).isoformat(),
-                        "restored_after_full_backup": True,
-                    })
-                    session_preserved = True
-            except Exception:
-                pass
+        session_preserved = _ensure_operator_access(sdb, caller_token, operator_snapshot)
 
         return {
             "summary": summary,
@@ -3219,7 +3243,9 @@ async def _create_and_start_restore(*, source, gridfs_id, mode, collections, use
             selected = [c.strip() for c in collections.split(",") if c.strip()]
     selective = bool(selected)
     restore_job_id = uuid.uuid4().hex
+    operator_snapshot = await db.users.find_one({"user_id": user.get("user_id")}, {"_id": 0}) if user.get("user_id") else None
     await db.restore_jobs.insert_one({
+        "operator_snapshot": operator_snapshot,
         "job_id": restore_job_id,
         "status": "queued",
         "source": source,
@@ -3275,7 +3301,7 @@ async def full_backup_restore_status(job_id: str, authorization: Optional[str] =
     await _require_admin(authorization)
     job = await db.restore_jobs.find_one(
         {"job_id": job_id},
-        {"_id": 0, "caller_token": 0, "gridfs_id": 0},
+        {"_id": 0, "caller_token": 0, "gridfs_id": 0, "operator_snapshot": 0},
     )
     if not job:
         raise HTTPException(status_code=404, detail="Restauración no encontrada")
@@ -3293,7 +3319,8 @@ def _with_stall_info(job: dict) -> dict:
         except Exception:
             age = 0
         job["seconds_since_update"] = int(age)
-        if job.get("job_id") not in _RUNNING_RESTORES or age > _STALL_SECONDS:
+        # Con varios workers el set en memoria es por proceso: exigir además >90 s sin avance.
+        if (job.get("job_id") not in _RUNNING_RESTORES and age > 90) or age > _STALL_SECONDS:
             job["stalled"] = True
             job["stall_reason"] = ("El proceso de restauración ya no está activo (el servidor se reinició o se quedó sin memoria)"
                                    if job.get("job_id") not in _RUNNING_RESTORES
@@ -3305,7 +3332,7 @@ def _with_stall_info(job: dict) -> dict:
 async def full_backup_restore_latest_job(authorization: Optional[str] = Header(None)):
     """Última restauración registrada (para retomar el monitoreo tras recargar la página)."""
     await _require_admin(authorization)
-    job = await db.restore_jobs.find_one({}, {"_id": 0, "caller_token": 0, "gridfs_id": 0}, sort=[("created_at", -1)])
+    job = await db.restore_jobs.find_one({}, {"_id": 0, "caller_token": 0, "gridfs_id": 0, "operator_snapshot": 0}, sort=[("created_at", -1)])
     return {"job": _with_stall_info(job) if job else None}
 
 
@@ -3321,7 +3348,7 @@ async def full_backup_restore_validation(job_id: Optional[str] = None, authoriza
     (manifiesto) contra los que existen hoy en la base de datos."""
     await _require_admin(authorization)
     q = {"job_id": job_id} if job_id else {}
-    job = await db.restore_jobs.find_one(q, {"_id": 0, "caller_token": 0}, sort=[("created_at", -1)])
+    job = await db.restore_jobs.find_one(q, {"_id": 0, "caller_token": 0, "operator_snapshot": 0}, sort=[("created_at", -1)])
     if not job:
         raise HTTPException(status_code=404, detail="No hay restauraciones registradas para validar")
     expected = job.get("expected_collections")
@@ -3375,7 +3402,7 @@ async def full_backup_restore_resume(job_id: str = Form(...), authorization: Opt
         raise HTTPException(status_code=404, detail="Restauración no encontrada")
     if job.get("status") == "ready":
         return {"status": "ready", "message": "La restauración ya había finalizado."}
-    if job_id in _RUNNING_RESTORES:
+    if job_id in _RUNNING_RESTORES or not _with_stall_info(dict(job)).get("stalled", True) and job.get("status") in _ACTIVE_RESTORE_STATUSES:
         raise HTTPException(status_code=409, detail="La restauración sigue en ejecución; espere o valide su avance.")
     if not job.get("gridfs_id"):
         raise HTTPException(status_code=400, detail="No se puede reanudar: el respaldo fuente ya no está disponible.")
@@ -3435,3 +3462,19 @@ async def full_backup_restore_from_server(
     )
     return {"status": "started", "restore_job_id": restore_job_id, "schema_version": job.get("schema_version", 1)}
 
+
+
+async def recover_operator_after_interrupted_restore():
+    """Al arrancar: si una restauración quedó interrumpida (o falló) y el administrador
+    que la ejecutó ya no existe en `users`, lo re-inserta desde su snapshot para que
+    pueda volver a ingresar con sus credenciales y reanudar."""
+    async for job in db.restore_jobs.find(
+            {"status": {"$in": ["queued", "validating", "restoring", "error"]}, "operator_snapshot": {"$ne": None}},
+            {"_id": 0, "job_id": 1, "operator_snapshot": 1}).sort("created_at", -1).limit(3):
+        snap = job["operator_snapshot"] or {}
+        email = (snap.get("email") or "").strip()
+        exists = await db.users.find_one({"$or": [{"user_id": snap.get("user_id")}] + (
+            [{"email": {"$regex": f"^{re.escape(email)}$", "$options": "i"}}] if email else [])}, {"_id": 1})
+        if not exists and snap.get("user_id"):
+            await db.users.insert_one({**{k: v for k, v in snap.items() if k != "_id"}, "restored_operator": True})
+            logger.warning(f"[restore] administrador {email} re-insertado tras restauración interrumpida {job['job_id']}")

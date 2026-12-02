@@ -504,6 +504,8 @@ async def create_indexes():
             await ensure_np_phase_template()
             from routes.multiprojects import ensure_multiproject_indexes
             await ensure_multiproject_indexes()
+            from routes.data_migration import recover_operator_after_interrupted_restore
+            await recover_operator_after_interrupted_restore()
         except Exception as e:
             logging.error(f"[startup] harmonize_roadmap_matrix: {e}")
         try:

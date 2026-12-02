@@ -5044,3 +5044,8 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 
 ## 2026-12-02 — Matrices de evolución muestran cajas estimadas sin avance
 - _seg_cell_v2 / _avance_phase_table usan box_count de la tienda (o cajas del proyecto) cuando la fase no tiene expected: "0% / 2 / 0" y "2 est. / 0 rec.". project_reports._phase_expected: expected 0 → fallback box_count.
+
+## 2026-12-02 — Restauración: el administrador operador nunca pierde el acceso
+- operator_snapshot (usuario completo) guardado en restore_jobs al crear; _ensure_operator_access tras drop/parte de users/user_sessions/profiles, entre segmentos y al final (por user_id, por correo o re-inserción; sesión con expires_at 12h).
+- Startup: recover_operator_after_interrupted_restore re-inserta al admin si una restauración quedó interrumpida.
+- Stall detection compatible con varios workers (>90 s sin avance).
