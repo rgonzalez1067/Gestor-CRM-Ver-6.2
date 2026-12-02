@@ -526,7 +526,7 @@ def _phase_cell_value(phase_data: dict):
     return ("—", "none")
 
 
-def _avance_phase_table(matrix: dict, with_dates: bool = False) -> str:
+def _avance_phase_table(matrix: dict, with_dates: bool = False, boxes: int = 0) -> str:
     """Tabla HTML Banco → Producto → 4 Fases para una matriz de implementación.
     Si `with_dates`, cada celda con avance muestra debajo la fecha (updated_at)
     en que se alcanzó ese porcentaje."""
@@ -555,6 +555,16 @@ def _avance_phase_table(matrix: dict, with_dates: bool = False) -> str:
                 val, kind = _phase_cell_value(pcell)
                 color = '#16a34a' if kind == 'done' else '#d97706' if kind == 'progress' else '#9ca3af'
                 weight = '700' if kind in ('done', 'progress') else '400'
+                exp = _expected_boxes(pcell, boxes)
+                try:
+                    rec = int((pcell or {}).get("processed") or 0)
+                except (TypeError, ValueError):
+                    rec = 0
+                if kind == 'none':
+                    val = '0%'
+                if exp:
+                    val += (f'<div style="font-size:10px;color:#64748b;font-weight:400;margin-top:2px;white-space:nowrap;">'
+                            f'{exp} est. / {rec} rec.</div>')
                 date_html = ''
                 if with_dates and kind in ('done', 'progress'):
                     ds = _fmt_short_date((pcell or {}).get('updated_at'))
@@ -584,7 +594,7 @@ def _avance_store_block(store: dict, rif_label: str = "", with_dates: bool = Fal
         f'Sucursal: {name} · {boxes} caja(s){suffix} · '
         f'<span style="color:{color};font-weight:700;">Avance {pct}%</span></div>'
     )
-    return header + _avance_phase_table(store.get("implementation_matrix") or {}, with_dates=with_dates)
+    return header + _avance_phase_table(store.get("implementation_matrix") or {}, with_dates=with_dates, boxes=boxes)
 
 
 def _build_avance_matrix_html(project: dict, with_dates: bool = False) -> str:
@@ -637,7 +647,9 @@ def _build_avance_matrix_html(project: dict, with_dates: bool = False) -> str:
         return header + ''.join(blocks)
 
     # Proyecto estándar (single)
-    return header + _avance_phase_table(project.get("implementation_matrix") or {}, with_dates=with_dates)
+    services = project.get("services", []) or []
+    boxes = project.get("cantidad_cajas") or project.get("box_count") or max((int(s.get("cantidad_cajas") or 0) for s in services), default=0) or 0
+    return header + _avance_phase_table(project.get("implementation_matrix") or {}, with_dates=with_dates, boxes=int(boxes or 0))
 
 
 # ===================== {Matriz_Seguimiento_Evolutiva} =====================
@@ -690,20 +702,26 @@ def _seg_rows(project: dict) -> list:
         # Single: una fila = el proyecto mismo.
         rlabel = f'{project.get("client_name", "Cliente")} — RIF: {format_rif(project.get("client_rif", ""))}'
         services = project.get("services", []) or []
-        boxes = project.get("cantidad_cajas") or max((s.get("cantidad_cajas", 0) for s in services), default=0) or 0
+        boxes = project.get("cantidad_cajas") or project.get("box_count") or max((int(s.get("cantidad_cajas") or 0) for s in services), default=0) or 0
         rows.append({"rif_label": rlabel, "name": project.get("client_sede") or "Sede Principal",
                      "boxes": int(boxes or 0), "matrix": project.get("implementation_matrix") or {}})
     return rows
 
 
-def _seg_cell_v2(phase_data: dict):
-    """Celda V2: '% / Cajas Estimadas / Cajas Recibidas' (ej. '80% / 10 / 8').
-    Estimadas = expected, Recibidas = processed. Retorna (texto, color)."""
-    pd = phase_data or {}
+def _expected_boxes(pd: dict, fallback_boxes: int = 0) -> int:
+    """Cajas estimadas de una fase; sin avance registrado usa las cajas de la tienda/proyecto."""
     try:
-        expected = int(pd.get("expected") or 0)
+        expected = int((pd or {}).get("expected") or 0)
     except (TypeError, ValueError):
         expected = 0
+    return expected or int(fallback_boxes or 0)
+
+
+def _seg_cell_v2(phase_data: dict, fallback_boxes: int = 0):
+    """Celda V2: '% / Cajas Estimadas / Cajas Recibidas' (ej. '80% / 10 / 8').
+    Estimadas = expected (o cajas de la fila si la fase aún no tiene avance), Recibidas = processed."""
+    pd = phase_data or {}
+    expected = _expected_boxes(pd, fallback_boxes)
     try:
         processed = int(pd.get("processed") or 0)
     except (TypeError, ValueError):
@@ -774,7 +792,7 @@ def _build_seguimiento_evolutiva_html(project: dict, bank_filter: str = None) ->
             for p, full in cols:
                 phdata = ((rmatrix.get(bank) or {}).get(p)) or {}
                 pcell = phdata.get(full)
-                val, color = _seg_cell_v2(pcell)
+                val, color = _seg_cell_v2(pcell, row["boxes"])
                 date_html = ''
                 if _seg_cell_has_progress(pcell):
                     ds = _fmt_short_date((pcell or {}).get('updated_at'))

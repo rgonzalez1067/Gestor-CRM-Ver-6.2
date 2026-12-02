@@ -5041,3 +5041,6 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 
 ## 2026-12-02 — {Matriz_Sucursales} en Proyectos: RIF / Nombre Jurídico / Sucursal / Cajas
 - _build_project_stores_matrix_html (project_template_vars.py): nombre jurídico desde clients.legal_name por rif_id→client_id; subtotal por RIF si hay varios; total. Cotizaciones siguen con la tabla previa (_build_stores_matrix_html).
+
+## 2026-12-02 — Matrices de evolución muestran cajas estimadas sin avance
+- _seg_cell_v2 / _avance_phase_table usan box_count de la tienda (o cajas del proyecto) cuando la fase no tiene expected: "0% / 2 / 0" y "2 est. / 0 rec.". project_reports._phase_expected: expected 0 → fallback box_count.

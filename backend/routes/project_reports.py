@@ -56,12 +56,10 @@ def _phase_expected(phases: dict, ph: str, fallback_box: int) -> int:
         # fase no inicializada → fallback al box_count (regla espejo de projects.py:1077)
         return int(fallback_box or 0)
     e = info.get("expected")
-    if e is None or e == 0:
-        # fase con dict vacío o expected explícito en 0 sin processed → fallback
-        # solo aplicamos fallback si el dict está vacío (sin expected key)
-        if "expected" not in info:
-            return int(fallback_box or 0)
-        return int(e or 0)
+    if not e:
+        # Sin cajas estimadas capturadas: siempre se muestra la estimada (box_count) para
+        # no presentar 0/0 en fases sin avance.
+        return int(fallback_box or 0)
     return int(e)
 
 
