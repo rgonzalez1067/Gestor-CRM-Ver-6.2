@@ -3,7 +3,8 @@ import { Sidebar } from '../components/Sidebar';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Switch } from '../components/ui/switch';
-import { Plus, Pencil, Search, UserCheck, GitMerge, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Search, UserCheck, GitMerge, Trash2, Users } from 'lucide-react';
+import { ConsolidateReferentesDialog } from '../components/referentes/ConsolidateReferentesDialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../components/ui/alert-dialog';
 import { ReferenteFormDialog } from '../components/referentes/ReferenteFormDialog';
 import { MergeReferentesDialog } from '../components/referentes/MergeReferentesDialog';
@@ -17,7 +18,9 @@ const TIPO_LABEL = Object.fromEntries(TIPOS_REFERENTE);
 const TIPO_STYLE = { PERSONA: 'bg-sky-50 text-sky-700', AREA: 'bg-amber-50 text-amber-700', EMPRESA: 'bg-violet-50 text-violet-700' };
 
 export default function Referentes() {
-  const { canEdit } = usePermission('referentes');
+  const { canEdit, user } = usePermission('referentes');
+  const isAdmin = (user?.role || '').toLowerCase() === 'admin';
+  const [consolidating, setConsolidating] = useState(null);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -74,7 +77,7 @@ export default function Referentes() {
             {loading ? <p className="p-8 text-center text-sm text-slate-400">Cargando...</p> : filtered.length === 0 ? <p className="p-8 text-center text-sm text-slate-400">No hay referentes</p> : (
               <table className="w-full text-sm" data-testid="referentes-table">
                 <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-                  <tr><th className="w-10 px-3 py-3" /><th className="px-3 py-3 text-left">Nombre</th><th className="px-3 py-3 text-left">Tipo</th><th className="px-3 py-3 text-left">Empresa</th><th className="px-3 py-3 text-left">Persona</th><th className="px-3 py-3 text-center">Contactos</th><th className="px-3 py-3 text-left">Creado</th><th className="px-3 py-3 text-center">Activo</th><th className="px-3 py-3 w-20" /></tr>
+                  <tr><th className="w-10 px-3 py-3" /><th className="px-3 py-3 text-left">Nombre</th><th className="px-3 py-3 text-left">Tipo</th><th className="px-3 py-3 text-left">Empresa</th><th className="px-3 py-3 text-left">Persona</th><th className="px-3 py-3 text-center">Contactos</th><th className="px-3 py-3 text-left">Creado</th><th className="px-3 py-3 text-center">Activo</th><th className="px-3 py-3 w-28" /></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filtered.map((r) => (
@@ -88,6 +91,7 @@ export default function Referentes() {
                       <td className="px-3 py-2 text-slate-500 text-xs">{formatDate(r.fecha_creacion)}</td>
                       <td className="px-3 py-2 text-center"><Switch disabled={!canEdit} checked={r.estatus} onCheckedChange={() => toggleStatus(r)} data-testid={`referente-status-${r.referente_id}`} /></td>
                       <td className="px-3 py-2"><div className="flex items-center gap-3">
+                        {isAdmin && r.estatus && <button type="button" onClick={() => setConsolidating(r)} className="text-slate-400 hover:text-amber-600" title="Consolidar: pasar sus contactos (y los de referentes parecidos) a otro referente" data-testid={`referente-consolidate-${r.referente_id}`}><Users size={15} /></button>}
                         {canEdit && <><button type="button" onClick={() => { setEditing(r); setFormOpen(true); }} className="text-slate-400 hover:text-brand-blue-600" title="Editar" data-testid={`referente-edit-${r.referente_id}`}><Pencil size={15} /></button>
                         <button type="button" disabled={r.contactos > 0} onClick={() => setDeleting(r)} className="text-slate-400 hover:text-red-600 disabled:opacity-30 disabled:hover:text-slate-400 disabled:cursor-not-allowed" title={r.contactos > 0 ? `No se puede eliminar: tiene ${r.contactos} contacto(s) vinculado(s). Fusiónelo o inactívelo.` : 'Eliminar'} data-testid={`referente-delete-${r.referente_id}`}><Trash2 size={15} /></button></>}
                       </div></td>
@@ -112,6 +116,7 @@ export default function Referentes() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <ConsolidateReferentesDialog source={consolidating} referentes={items} onClose={() => setConsolidating(null)} onDone={() => { setConsolidating(null); setChecked([]); load(); }} />
       <MergeReferentesDialog open={mergeOpen} selected={selected} onClose={() => setMergeOpen(false)} onMerged={() => { setChecked([]); load(); }} />
     </div>
   );

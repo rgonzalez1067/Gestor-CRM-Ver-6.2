@@ -187,6 +187,95 @@ async def merge_referentes(data: MergeIn, authorization: Optional[str] = Header(
     return {"ok": True, "contactos_reasignados": moved.modified_count, "referentes_fusionados": merged.modified_count}
 
 
+_LEGAL = {"ca", "sa", "srl", "cia", "c", "a", "s", "de", "del", "la", "el", "los", "las", "y", "inversiones", "grupo", "corporacion"}
+
+
+def _sim_key(name: str) -> str:
+    import unicodedata
+    t = unicodedata.normalize("NFKD", (name or "").lower())
+    t = "".join(ch for ch in t if not unicodedata.combining(ch))
+    t = re.sub(r"[^a-z0-9 ]+", " ", t)
+    return " ".join(w for w in t.split() if w not in _LEGAL)
+
+
+def _similarity(a: str, b: str) -> float:
+    from difflib import SequenceMatcher
+    ka, kb = _sim_key(a), _sim_key(b)
+    if not ka or not kb:
+        return 0.0
+    if ka == kb or ka.replace(" ", "") == kb.replace(" ", ""):
+        return 1.0
+    ratio = SequenceMatcher(None, ka, kb).ratio()
+    ta, tb = set(ka.split()), set(kb.split())
+    jacc = len(ta & tb) / len(ta | tb) if ta | tb else 0
+    contained = 0.85 if (ka in kb or kb in ka) and min(len(ka), len(kb)) >= 4 else 0
+    return round(max(ratio, jacc, contained), 3)
+
+
+@router.get("/referentes/{referente_id}/similar")
+async def similar_referentes(referente_id: str, authorization: Optional[str] = Header(None)):
+    """Referentes con nombre parecido (candidatos a consolidar). Solo administradores."""
+    user = await _require_admin(authorization)
+    if not _is_admin(user):
+        raise HTTPException(status_code=403, detail="Solo los administradores pueden consolidar referentes")
+    ref = await db.referentes.find_one({"referente_id": referente_id}, {"_id": 0})
+    if not ref:
+        raise HTTPException(status_code=404, detail="Referente no encontrado")
+    counts = {r["_id"]: r["n"] async for r in db.initial_contacts.aggregate([
+        {"$match": {"referente_id": {"$nin": [None, ""]}}}, {"$group": {"_id": "$referente_id", "n": {"$sum": 1}}}])}
+    out = []
+    async for r in db.referentes.find({"referente_id": {"$ne": referente_id}, "merged_into": {"$exists": False}}, {"_id": 0, "nombre_norm": 0}):
+        sc = max(_similarity(ref["nombre_referente"], r["nombre_referente"]),
+                 _similarity(ref["nombre_referente"], r.get("empresa") or "") * 0.95)
+        if sc >= 0.72:
+            out.append({**r, "score": sc, "contactos": counts.get(r["referente_id"], 0)})
+    out.sort(key=lambda x: (-x["score"], x["nombre_referente"].casefold()))
+    return {"referente": {**ref, "contactos": counts.get(referente_id, 0)}, "items": out[:30]}
+
+
+class ConsolidateIn(BaseModel):
+    target_id: str
+    source_ids: List[str] = Field(..., min_length=1)
+    deactivate_sources: bool = True
+
+
+@router.post("/referentes/consolidate")
+async def consolidate_referentes(data: ConsolidateIn, authorization: Optional[str] = Header(None)):
+    """Pasa TODOS los Contactos Iniciales de un grupo de referentes a un referente destino. Solo administradores."""
+    user = await _require_admin(authorization)
+    if not _is_admin(user):
+        raise HTTPException(status_code=403, detail="Solo los administradores pueden consolidar referentes")
+    sources = list({s for s in data.source_ids if s and s != data.target_id})
+    target = await db.referentes.find_one({"referente_id": data.target_id, "merged_into": {"$exists": False}}, {"_id": 0})
+    if not target:
+        raise HTTPException(status_code=400, detail="Referente destino no válido")
+    if not sources:
+        raise HTTPException(status_code=400, detail="Seleccione al menos un referente de origen distinto al destino")
+    src_docs = await db.referentes.find({"referente_id": {"$in": sources}}, {"_id": 0, "referente_id": 1, "nombre_referente": 1}).to_list(None)
+    if len(src_docs) != len(sources):
+        raise HTTPException(status_code=404, detail="Algún referente de origen no existe")
+    now = datetime.now(timezone.utc).isoformat()
+    moved = await db.initial_contacts.update_many(
+        {"referente_id": {"$in": sources}},
+        {"$set": {"referente_id": target["referente_id"], "referred_by": target["nombre_referente"],
+                  "referente_consolidado_at": now, "referente_consolidado_por": user.get("email")}},
+    )
+    deactivated = 0
+    if data.deactivate_sources:
+        res = await db.referentes.update_many(
+            {"referente_id": {"$in": sources}},
+            {"$set": {"estatus": False, "merged_into": target["referente_id"], "nombre_norm": None, "updated_at": now}},
+        )
+        deactivated = res.modified_count
+    await db.bitacora.insert_one({
+        "action": "referentes_consolidados", "target_id": target["referente_id"], "target_name": target["nombre_referente"],
+        "sources": src_docs, "contactos_reasignados": moved.modified_count, "inactivados": deactivated,
+        "executed_by": user.get("email"), "created_at": now,
+    })
+    return {"ok": True, "contactos_reasignados": moved.modified_count, "referentes_inactivados": deactivated,
+            "destino": target["nombre_referente"]}
+
+
 @router.delete("/referentes/{referente_id}")
 async def delete_referente(referente_id: str, authorization: Optional[str] = Header(None)):
     await _require_admin(authorization)

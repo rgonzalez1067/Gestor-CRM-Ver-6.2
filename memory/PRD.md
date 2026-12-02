@@ -5059,3 +5059,7 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 - migrate_brands data-aware (reprocesa si hay RIF sin marca aunque exista flag). Se ejecuta automáticamente al terminar Respaldo Total/grupos (_launch_restore_job) e importación por grupos (import-zip-job).
 - Endpoints GET /admin/structures/status, POST /admin/structures/rebuild; UI StructuresRebuildCard en Centro de Respaldos.
 - Grupos Económicos NO se derivan: se restauran desde la colección economic_groups.
+
+## 2026-12-02 — Consolidación de Referentes por grupos (solo admin)
+- GET /referentes/{id}/similar (difflib + jaccard + contención, sin acentos/sufijos legales, umbral 0.72); POST /referentes/consolidate {target_id, source_ids[], deactivate_sources} mueve todos los contactos, inactiva/fusiona orígenes (merged_into), registra bitácora referentes_consolidados.
+- UI: botón Consolidar (icono Users) por fila en Catálogos > Referentes → ConsolidateReferentesDialog con sugeridos, destino buscable y confirmación.
