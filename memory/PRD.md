@@ -5053,3 +5053,9 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 ## 2026-12-02 — Protección del administrador en restauraciones por grupo
 - Respaldo por grupos (full-backup con group_label, incl. usuarios_permisos) ya usa _ensure_operator_access.
 - Centro de Respaldos módulo Usuarios y Permisos (_apply_upsert_docs): omite docs con el correo del operador bajo otro user_id, no sobrescribe su clave/rol/estado/perfil/permisos, y en réplica exacta conserva su usuario y su perfil.
+
+## 2026-12-02 — Reconstrucción de estructuras derivadas post-restauración
+- services/structures_rebuild.py: rebuild_client_structures (jerarquía, marcas force, sucursales huérfanas force, referentes, línea base certificación force) + pending_structures.
+- migrate_brands data-aware (reprocesa si hay RIF sin marca aunque exista flag). Se ejecuta automáticamente al terminar Respaldo Total/grupos (_launch_restore_job) e importación por grupos (import-zip-job).
+- Endpoints GET /admin/structures/status, POST /admin/structures/rebuild; UI StructuresRebuildCard en Centro de Respaldos.
+- Grupos Económicos NO se derivan: se restauran desde la colección economic_groups.

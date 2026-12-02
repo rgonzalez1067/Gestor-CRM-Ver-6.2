@@ -381,7 +381,12 @@ async def migrate_brands(force: bool = False) -> dict:
     """Crea una Marca por cada nombre de fantasía de los RIF (principales) sin marca y
     la enlaza al Grupo Económico de esos RIF. Idempotente."""
     if not force and await db["_migrations"].find_one({"_id": MIGRATION_KEY}):
-        return {"skipped": True}
+        # Data-aware: si tras una restauración vuelven a existir RIF sin Marca, se reprocesa.
+        pending = await db.clients.count_documents({
+            "is_branch": {"$ne": True}, "fantasy_name": {"$nin": [None, ""]},
+            "$or": [{"marca_id": {"$exists": False}}, {"marca_id": None}, {"marca_id": ""}]})
+        if not pending:
+            return {"skipped": True}
     groups = await db.economic_groups.find({}, {"_id": 0, "group_id": 1, "name": 1}).to_list(10000)
     g_by_id = {g["group_id"]: g for g in groups}
     g_by_name = {norm_brand_key(g["name"]): g["group_id"] for g in groups}
@@ -483,9 +488,9 @@ async def adopt_orphan_branches(principal: dict) -> int:
     return n
 
 
-async def relink_orphan_branches() -> dict:
+async def relink_orphan_branches(force: bool = False) -> dict:
     key = "client_branches_relink_v1"
-    if await db["_migrations"].find_one({"_id": key}):
+    if not force and await db["_migrations"].find_one({"_id": key}):
         return {"skipped": True}
     adopted = 0
     rifs = await db.clients.aggregate([

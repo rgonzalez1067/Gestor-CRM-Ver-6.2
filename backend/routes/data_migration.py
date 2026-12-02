@@ -844,6 +844,31 @@ async def backup_center_import_zip(
 _IMPORT_TASKS: set = set()
 
 
+async def _post_restore_rebuild(reason: str):
+    try:
+        from services.structures_rebuild import rebuild_client_structures
+        await rebuild_client_structures(reason)
+    except Exception as e:  # noqa: BLE001
+        logger.error(f"[post-restore] reconstrucción de estructuras falló: {e}")
+
+
+@router.get("/admin/structures/status")
+async def structures_status(authorization: Optional[str] = Header(None)):
+    """Pendientes de Grupo Económico / Marca / Referentes / Productos para Integración."""
+    await _require_admin(authorization)
+    from services.structures_rebuild import pending_structures
+    last = await db.bitacora.find_one({"action": "rebuild_client_structures"}, {"_id": 0}, sort=[("ran_at", -1)])
+    return {"pending": await pending_structures(), "last_run": last}
+
+
+@router.post("/admin/structures/rebuild")
+async def structures_rebuild(authorization: Optional[str] = Header(None)):
+    """Recalcula ahora Marcas, jerarquía de sucursales, Referentes y línea base de certificación."""
+    user = await _require_admin(authorization)
+    from services.structures_rebuild import rebuild_client_structures
+    return await rebuild_client_structures(f"manual por {user.get('email')}")
+
+
 async def _import_zip_job_worker(job_id: str, raw: bytes, mode: str, user: dict):
     async def progress(done, total, module):
         await db.backup_import_jobs.update_one({"job_id": job_id}, {"$set": {
@@ -853,6 +878,7 @@ async def _import_zip_job_worker(job_id: str, raw: bytes, mode: str, user: dict)
         result = await _run_import_zip(raw, mode, user, progress)
         await db.backup_import_jobs.update_one({"job_id": job_id}, {"$set": {
             "status": "done", "result": result, "finished_at": datetime.now(timezone.utc).isoformat()}})
+        await _post_restore_rebuild(f"importación por grupos {job_id}")
     except HTTPException as he:
         await db.backup_import_jobs.update_one({"job_id": job_id}, {"$set": {"status": "error", "error": he.detail}})
     except Exception as e:  # noqa: BLE001
@@ -3233,6 +3259,9 @@ async def _launch_restore_job(restore_job_id):
         )
     finally:
         _RUNNING_RESTORES.discard(restore_job_id)
+    final = await db.restore_jobs.find_one({"job_id": restore_job_id}, {"_id": 0, "status": 1})
+    if (final or {}).get("status") == "ready":
+        await _post_restore_rebuild(f"restauración {restore_job_id}")
     final = await db.restore_jobs.find_one({"job_id": restore_job_id})
     if final and final.get("status") == "ready":
         await db.bitacora.insert_one({

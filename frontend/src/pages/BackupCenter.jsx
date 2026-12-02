@@ -7,6 +7,7 @@ import { ContingencyAttachmentsExport } from '../components/ContingencyAttachmen
 import { FilesBackupCard } from '../components/backup/FilesBackupCard';
 import { ScheduledBackupsCard } from '../components/backup/ScheduledBackupsCard';
 import { RestoreValidationDialog } from '../components/backup/RestoreValidationDialog';
+import { StructuresRebuildCard } from '../components/backup/StructuresRebuildCard';
 import { Button } from '../components/ui/button';
 import { Checkbox } from '../components/ui/checkbox';
 import { Badge } from '../components/ui/badge';
@@ -966,6 +967,7 @@ export default function BackupCenter() {
 
         <FilesBackupCard />
         <ScheduledBackupsCard />
+        <div className="mt-6"><StructuresRebuildCard /></div>
 
         {/* Respaldo de Anexos hacia Object Storage (Backfill) */}
         <div className="bg-white rounded-xl border border-sky-200 shadow-sm mb-6 overflow-hidden" data-testid="attachments-backfill-card">

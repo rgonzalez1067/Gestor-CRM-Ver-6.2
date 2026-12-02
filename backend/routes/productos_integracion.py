@@ -51,20 +51,24 @@ async def refresh_products():
     ALL_PRODUCT_NAMES.update({d["producto_id"]: d["nombre"] for d in docs})
 
 
-async def seed_products_and_baselines():
-    """Idempotente: siembra los productos fijos históricos y la línea base de certificación."""
+async def seed_products_and_baselines(force: bool = False):
+    """Idempotente: siembra los productos fijos históricos y la línea base de certificación.
+    force=True recalcula la línea base de los integradores que aún no la tienen (post-restauración)."""
     if not await db.productos_integracion.count_documents({}):
         now = datetime.now(timezone.utc).isoformat()
         await db.productos_integracion.insert_many([{
             "producto_id": p["id"], "codigo": _code(p["id"].removeprefix("prod_")), "nombre": p["name"],
             "descripcion": "", "orden_despliegue": (i + 1) * 10, "activo": True, "created_at": now, "created_by": "sistema",
         } for i, p in enumerate(intg_mod.INTEGRATOR_PRODUCTS)])
-    if not await db["_migrations"].find_one({"_id": "cert_baseline_v1"}):
+    if force or not await db["_migrations"].find_one({"_id": "cert_baseline_v1"}):
         with_cert = set(await db.integrator_certificates.distinct("integrator_id", {"status": {"$ne": "anulado"}}))
-        async for i in db.integrators.find({"integrator_id": {"$in": list(with_cert)}}, {"_id": 0, "integrator_id": 1, "certifications": 1}):
+        q = {"integrator_id": {"$in": list(with_cert)}}
+        if force:
+            q["cert_baseline"] = {"$exists": False}
+        async for i in db.integrators.find(q, {"_id": 0, "integrator_id": 1, "certifications": 1}):
             base = [k for k, v in (i.get("certifications") or {}).items() if str(v).strip().upper() in ("C", "R")]
             await db.integrators.update_one({"integrator_id": i["integrator_id"]}, {"$set": {"cert_baseline": base}})
-        await db["_migrations"].insert_one({"_id": "cert_baseline_v1", "ran_at": datetime.now(timezone.utc).isoformat()})
+        await db["_migrations"].update_one({"_id": "cert_baseline_v1"}, {"$set": {"ran_at": datetime.now(timezone.utc).isoformat()}}, upsert=True)
     await refresh_products()
 
 
