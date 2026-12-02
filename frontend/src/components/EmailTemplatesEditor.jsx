@@ -535,7 +535,7 @@ const getTemplateVariables = (templateId) => {
     { key: 'Matriz_Avance_Proyecto', label: 'Matriz de Avance del Proyecto (Fases + KPI Global)' },
     { key: 'Matriz_Avance_Proyecto_Con_Fecha', label: 'Matriz de Avance del Proyecto CON FECHA (% por fase + fecha alcanzada)' },
     { key: 'Matriz_Seguimiento_Evolutiva', label: 'Matriz de Seguimiento Evolutiva (RIF/Tienda/Cajas × Banco→Producto→Fases · modular por banco)' },
-    { key: 'Matriz_Sucursales', label: 'Tabla de Sucursales / Cajas (HTML)' },
+    { key: 'Matriz_Sucursales', label: 'Tabla de Sucursales: RIF / Nombre Jurídico / Sucursal / Cajas (HTML)' },
     { key: 'Nivel_Cotizacion', label: 'Nivel de la Cotización (Grupo / Marca / RIF)' },
     { key: 'Grupo_Economico_Cotizacion', label: 'Grupo Económico cotizado' },
     { key: 'Marcas_Cotizacion', label: 'Marcas cotizadas' },

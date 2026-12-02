@@ -5038,3 +5038,6 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 - restore_jobs guarda expected_collections/excluded_masters al iniciar; heartbeat por lote (current_collection/current_inserted).
 - Detección de job detenido (proceso muerto o >5 min sin avance): campo stalled/stall_reason en restore-status y GET /admin/full-backup/restore-jobs/latest; resume bloqueado si sigue corriendo.
 - GET /admin/full-backup/restore-validation?job_id= compara respaldo vs BD por colección (ok/incompleta/faltante/excedente/omitida/variable). UI: RestoreValidationDialog en BackupCenter, retoma monitoreo al recargar.
+
+## 2026-12-02 — {Matriz_Sucursales} en Proyectos: RIF / Nombre Jurídico / Sucursal / Cajas
+- _build_project_stores_matrix_html (project_template_vars.py): nombre jurídico desde clients.legal_name por rif_id→client_id; subtotal por RIF si hay varios; total. Cotizaciones siguen con la tabla previa (_build_stores_matrix_html).

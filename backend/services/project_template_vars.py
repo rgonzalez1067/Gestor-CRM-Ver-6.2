@@ -233,6 +233,62 @@ def _build_stores_summary(stores: list) -> tuple:
     )
 
 
+def _build_project_stores_matrix_html(rows: list) -> str:
+    """Matriz de Sucursales de proyectos: RIF | Nombre Jurídico | Sucursal | Cantidad de Cajas.
+    rows = [(rif, razon_social, sucursal, cajas)]. Con varios RIF agrega subtotal por RIF y Total."""
+    if not rows:
+        return ('<p style="font-family:Arial,sans-serif;font-size:12px;color:#888;margin:6px 0;">'
+                '<em>Sin sucursales definidas.</em></p>')
+    bd = "border:1px solid #d8dee9;"
+    th = f'padding:7px 10px;{bd}font-size:12px;font-weight:700;'
+    td = f'padding:6px 10px;{bd}font-size:11px;color:#334155;'
+
+    def _int(v):
+        try:
+            return int(v)
+        except (TypeError, ValueError):
+            return 0
+
+    multi_rif = len({r[0] for r in rows}) > 1
+    html = (
+        '<div style="font-family:Arial,sans-serif;font-size:12px;font-weight:600;color:#475569;margin:6px 0 8px;">Sucursales y Cajas</div>'
+        '<table style="border-collapse:collapse;width:auto;max-width:100%;font-family:Arial,sans-serif;">'
+        '<thead><tr style="background:#1f3a5f;color:#fff;">'
+        f'<th style="{th}text-align:left;white-space:nowrap;">RIF</th>'
+        f'<th style="{th}text-align:left;">Nombre Jurídico</th>'
+        f'<th style="{th}text-align:left;">Sucursal</th>'
+        f'<th style="{th}text-align:center;width:110px;">Cantidad de Cajas</th>'
+        '</tr></thead><tbody>'
+    )
+    total, idx = 0, 0
+    order, groups = [], {}
+    for r in rows:
+        if r[0] not in groups:
+            order.append(r[0]); groups[r[0]] = []
+        groups[r[0]].append(r)
+    for rif in order:
+        sub = 0
+        for (_rif, razon, suc, cajas) in groups[rif]:
+            bg = "#f8fafc" if idx % 2 == 0 else "#ffffff"
+            idx += 1
+            sub += _int(cajas)
+            html += (f'<tr style="background:{bg};">'
+                     f'<td style="{td}white-space:nowrap;">{_rif or "—"}</td>'
+                     f'<td style="{td}">{razon or "—"}</td>'
+                     f'<td style="{td}">{suc or "—"}</td>'
+                     f'<td style="{td}text-align:center;font-weight:700;">{cajas}</td></tr>')
+        total += sub
+        if multi_rif and len(groups[rif]) > 1:
+            html += (f'<tr style="background:#f1f5f9;color:#1f3a5f;font-style:italic;">'
+                     f'<td colspan="3" style="{td}text-align:right;">Subtotal {rif}</td>'
+                     f'<td style="{td}text-align:center;font-weight:700;">{sub}</td></tr>')
+    if len(rows) > 1:
+        html += ('<tr style="background:#e8eef5;font-weight:700;color:#1f3a5f;">'
+                 f'<td colspan="3" style="{td}color:#1f3a5f;">Total ({len(order)} RIF · {len(rows)} sucursal(es))</td>'
+                 f'<td style="{td}text-align:center;color:#1f3a5f;">{total}</td></tr>')
+    return html + '</tbody></table>'
+
+
 def _build_stores_matrix_html(stores: list, fallback_name: str = "Sede Principal", fallback_cajas=None) -> str:
     """Genera tabla HTML 'Matriz de Sucursales': columnas Sucursal | Cantidad de Cajas,
     una fila por cada sucursal del proyecto + fila Total cuando hay más de una.
@@ -832,9 +888,24 @@ async def resolve_project_template_vars(project: dict, actor_user: dict = None) 
             cantidad_cajas = str(cajas) if cajas else "—"
 
     # === {Matriz_Sucursales} — tabla Sucursal | Cantidad de Cajas ===
-    matriz_sucursales_html = _build_stores_matrix_html(
-        stores, fallback_name=nombre_sucursal, fallback_cajas=cantidad_cajas
-    )
+    proj_rif = format_rif(project.get("client_rif", ""))
+    rif_meta = {r.get("rif_id"): r for r in (project.get("rifs") or [])}
+    cids = {r.get("client_id") for r in rif_meta.values() if r.get("client_id")}
+    legal = {}
+    if cids:
+        async for c in db.clients.find({"client_id": {"$in": list(cids)}}, {"_id": 0, "client_id": 1, "legal_name": 1, "razon_social": 1, "rif": 1}):
+            legal[c["client_id"]] = c
+    ms_rows = []
+    for st in stores:
+        meta = rif_meta.get(st.get("rif_id")) or {}
+        cl = legal.get(meta.get("client_id")) or {}
+        rif_v = format_rif(st.get("rif") or meta.get("rif") or cl.get("rif") or "") or proj_rif
+        razon_v = (cl.get("legal_name") or cl.get("razon_social") or st.get("client_name") or meta.get("client_name")
+                   or (razon_social if not st.get("rif_id") else ""))
+        ms_rows.append((rif_v, razon_v, st.get("name") or "Sucursal", st.get("box_count", 0) or 0))
+    if not ms_rows and cantidad_cajas not in (None, "", "—"):
+        ms_rows.append((proj_rif, razon_social, nombre_sucursal or "Sede Principal", cantidad_cajas))
+    matriz_sucursales_html = _build_project_stores_matrix_html(ms_rows)
 
     # === {Integrador} ===
     integrador = project.get("integrator_name", "—")

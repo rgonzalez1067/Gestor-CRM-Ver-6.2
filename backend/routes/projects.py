@@ -2164,7 +2164,7 @@ async def get_project_template_variables(project_id: str, bank: Optional[str] = 
             {"key": "Datos_Contacto", "label": "Datos del Contacto (nombre, tel, email)", "source": "Contactos.full_info"},
             {"key": "Nombre_Sucursal", "label": "Nombre de Sucursal", "source": "Sucursales.nombre"},
             {"key": "Cantidad_Cajas", "label": "Cantidad de Cajas", "source": "Sucursales.nro_cajas"},
-            {"key": "Matriz_Sucursales", "label": "Tabla de Sucursales (Sucursal / Cantidad de Cajas)", "source": "Proyecto.stores"},
+            {"key": "Matriz_Sucursales", "label": "Tabla de Sucursales (RIF / Nombre Jurídico / Sucursal / Cantidad de Cajas)", "source": "Proyecto.stores"},
             {"key": "Integrador", "label": "Integrador", "source": "Proyecto.integrador"},
             {"key": "Matriz_Bancos_Productos", "label": "Tabla Bancos/Productos (HTML)", "source": "Proyecto.implementation_matrix"},
             {"key": "Matriz_Clientes_Proyecto", "label": "Clientes del Proyecto (Grupo / Marca / RIF / Sucursal)", "source": "Proyecto.rifs / stores + Clientes"},
