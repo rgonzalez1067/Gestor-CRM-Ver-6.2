@@ -5070,3 +5070,6 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 ## 2026-12-03 — Aprobación: Medios de Pago recalculados con cantidades vigentes
 - Quotes.jsx (2 rutas de guardado): services additional total_usd = (tarifa_setup+tarifa_recurrente)*cajas*bancos (antes priorizaba item.total_usd obsoleto).
 - ApprovalBillingModal lineTotalUsd y corp_billing_matrix._item_total_usd recalculan items additional para cotizaciones ya guardadas.
+
+## Dic 2026 — Aprobación: Detalle por Banco + Aviso de Diferencias
+- ApprovalBillingModal: Medios de Pago recalculados (tarifa×cajas×bancos); sub-filas por banco (toggle "Detalle por banco"); alerta ámbar con Guardado vs Recalculado por concepto (components/approval/BillingReviewParts.jsx). En Corp, la tabla consolidada se muestra bajo la matriz solo con el detalle por banco activo. QA iteration_416 PASS.

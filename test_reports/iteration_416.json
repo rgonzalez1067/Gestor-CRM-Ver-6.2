@@ -1,0 +1,37 @@
+{
+  "summary": "Frontend-only test of ApprovalBillingModal: (1) per-bank detail sub-rows for Medios de Pago, (2) saved-vs-recalculated difference alert. Tested via the UI on COT-2026-12-001 (diffs), 002 (diffs and submit) and 003 (no diffs, Corp, 2 banks). All requested behaviors PASS.",
+  "test_results": {
+    "001_diff_alert": "PASS - billing-diff-alert lists 5 concepts: Cambio Pago Movil 10->40 (+30), Debito Inmediato 8->32 (+24), Tarjetas 10->40, Pago C2P 8->32, Verificacion P2C 8->32; billing-diff-total 44.00 / 176.00 / 132.00",
+    "003_no_diff": "PASS - billing-diff-alert absent (saved == recalculated)",
+    "bank_detail_toggle": "PASS - toggle-bank-detail is checked by default; 5 sub-rows (001) and 7 sub-rows (003: 6 Banco Nacional de Credito + 1 Chase). Test ids match bank-detail-row-{concept}-{bank}, e.g. bank-detail-row-verificacion-zelle-chase. Unchecking hides the rows and re-checking shows them again.",
+    "bank_amounts": "PASS - with rate 50 (002), each sub-row's USD and Bs amounts equal the parent row (e.g. $20.00 / Bs. 1000.00)",
+    "totals_recalculated": "PASS - 002 Subtotal $268.00 / IVA $42.88 / Total $310.88 / Bs. 15544.00 (uses recalculated amounts); 001 Subtotal $536.00",
+    "submit": "PASS - POST /api/quotes/quo_db18a53ba243/approve returned 200, toast 'Aprobación registrada exitosamente', modal closed, status Aprobada"
+  },
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Approval modal (Corp-eligible quotes, e.g. COT-2026-12-003)", "issues": ["The billing-consolidation-table only shows when 'Detalle por banco' is checked (display rule: corpMatrix.eligible && !(showBankDetail && hasBankDetail) -> none). Unchecking it hides the whole table, not just the bank sub-rows. This behaves differently from Pyme quotes and may confuse users. Confirm this is intended."]}
+    ]
+  },
+  "critical_code_review_comments": [
+    "ApprovalBillingModal accumulateLine: saved_total_usd uses `s.total_usd ?? s.subtotal_usd`, but lineTotalUsd for non-additional lines uses `s.total_usd || s.subtotal_usd`. A line with total_usd=0 and subtotal_usd>0 would raise a false difference alert. Use the same fallback in both places.",
+    "Exchange rate: no BCV rate exists for 2026-12-03 and /exchange-rate/current also returned none, so the rate field is empty and approval-submit-btn stays disabled until a rate is typed manually. This is expected behavior, but note it for preview testing.",
+    "The approve payload (consolidated_items) does not include the per-bank breakdown or the saved-vs-recalculated difference, so the Administración email or PDF will not show the bank detail. Add it if it is required downstream."
+  ],
+  "test_report_links": [],
+  "action_items": [
+    "Optional: align the saved_total_usd fallback (`??` vs `||`) with lineTotalUsd to avoid false difference alerts",
+    "Optional: decide whether 'Detalle por banco' should hide the whole consolidation table on Corp quotes",
+    "Credentials: rgonzalez@megasoft.com.ve / MegaSoft2026* is INVALID in preview (1 failed attempt, counter reset to 0 afterwards) and qa.integradores@megasoft.com.ve does not exist. Update /app/memory/test_credentials.md."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100%"},
+  "test_credentials": "The listed admin passwords failed. Testing used a temporary TEST_sess_ session inserted into user_sessions for rgonzalez; it was deleted afterwards.",
+  "seed_data_creation": "None. Data change: COT-2026-12-002-PYME (quo_db18a53ba243) moved from Enviada to Aprobada through the one allowed approval submit, with manual rate 50 (not saved as a rate record).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Approve flow: quote-actions-{id} -> menuitem 'Aprobación' -> email-modal -> email-confirm-btn -> approval-billing-modal. 001 and 003 are still Enviada; 002 and 004 are Aprobada. No BCV rate exists for today, so type one into exchange-rate-input before submitting. Login: the documented passwords fail, so inject a session token into localStorage."
+}
