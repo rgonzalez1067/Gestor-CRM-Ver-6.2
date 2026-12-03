@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback, Fragment } from 'react';
+import { BillingDiffAlert, BankDetailRows } from './approval/BillingReviewParts';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -24,6 +25,24 @@ const lineTotalUsd = (s) => {
   return s.total_usd || s.subtotal_usd || 0;
 };
 
+// Acumula la línea en el concepto consolidado: total guardado vs recalculado y desglose por banco.
+const accumulateLine = (entry, s) => {
+  const qty = s.quantity || 1;
+  const total = lineTotalUsd(s);
+  entry.quantity += qty;
+  entry.total_usd += total;
+  entry.saved_total_usd += Number(s.total_usd ?? s.subtotal_usd ?? 0) || 0;
+  if (s.item_type === 'additional') {
+    const bank = s.bank_name || s.banco || 'Sin banco';
+    if (!entry.banks[bank]) entry.banks[bank] = { bank, quantity: 0, total_usd: 0 };
+    entry.banks[bank].quantity += qty;
+    entry.banks[bank].total_usd += total;
+  }
+};
+const newEntry = (name, s, extra = {}) => ({
+  name, quantity: 0, total_usd: 0, saved_total_usd: 0, banks: {}, unit_price_usd: s.unit_price_usd || s.price || 0, ...extra,
+});
+
 
 export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes, config }) {
   const [paymentFiles, setPaymentFiles] = useState([]);
@@ -38,6 +57,7 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
   const [matrixRowMode, setMatrixRowMode] = useState('both'); // both | setup | recurring
   const [matrixCurrency, setMatrixCurrency] = useState('USD'); // USD | BS
   const [tokenizadorLine, setTokenizadorLine] = useState(null); // {applies, concepto, monto_usd}
+  const [showBankDetail, setShowBankDetail] = useState(true);
   const paymentFileRef = useRef(null);
   const approvalFileRef = useRef(null);
 
@@ -124,10 +144,9 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
         if (s.item_type === 'recurring_basic' || s.item_type === 'recurring_other') continue;
         const name = s.item_name || s.name || 'Sin nombre';
         if (!implMap[name]) {
-          implMap[name] = { name, quantity: 0, total_usd: 0, unit_price_usd: s.unit_price_usd || s.price || 0, section: 'Implementación' };
+          implMap[name] = newEntry(name, s, { section: 'Implementación' });
         }
-        implMap[name].quantity += (s.quantity || 1);
-        implMap[name].total_usd += lineTotalUsd(s);
+        accumulateLine(implMap[name], s);
       }
       out.push(...Object.values(implMap));
       // Sección 2: Pinpads (ft_equipment_items)
@@ -195,15 +214,18 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
       if (s.item_type === 'recurring_basic' || s.item_type === 'recurring_other') continue;
       const name = s.item_name || s.name || 'Sin nombre';
       if (!map[name]) {
-        map[name] = { name, quantity: 0, total_usd: 0, unit_price_usd: s.unit_price_usd || s.price || 0 };
+        map[name] = newEntry(name, s);
       }
-      map[name].quantity += (s.quantity || 1);
-      map[name].total_usd += lineTotalUsd(s);
+      accumulateLine(map[name], s);
     }
     return Object.values(map);
   }, [quote, isEquipmentQuote, tokenizadorLine]);
 
   const rateNum = parseFloat(exchangeRate) || 0;
+  const totalDiffs = useMemo(() => consolidated
+    .filter(c => c.saved_total_usd !== undefined && Math.abs(c.saved_total_usd - c.total_usd) > 0.009)
+    .map(c => ({ name: c.name, saved: c.saved_total_usd, recalculated: c.total_usd })), [consolidated]);
+  const hasBankDetail = consolidated.some(c => Object.keys(c.banks || {}).length > 0);
   const grandTotalUsd = consolidated.reduce((sum, c) => sum + c.total_usd, 0);
   const grandTotalBs = grandTotalUsd * rateNum;
   const isIvaExempt = !!quote?.iva_exempt;
@@ -470,7 +492,16 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
                 <Calculator size={16} className="text-purple-600" />
                 <Label className="text-sm font-semibold text-slate-800">Instrucción de Facturación</Label>
               </div>
+              {hasBankDetail && (
+                <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+                  <input type="checkbox" checked={showBankDetail} onChange={(e) => setShowBankDetail(e.target.checked)}
+                    className="accent-purple-600" data-testid="toggle-bank-detail" />
+                  Detalle por banco
+                </label>
+              )}
             </div>
+
+            <BillingDiffAlert diffs={totalDiffs} />
 
             {/* Fecha de Facturación + Tasa automática */}
             <div className="flex flex-wrap items-end gap-4 mb-4 p-3 bg-slate-50 rounded-lg border border-slate-200">
@@ -611,7 +642,7 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
               </div>
             )}
 
-            <div className="overflow-x-auto" style={{ display: corpMatrix?.eligible ? 'none' : 'block' }}>
+            <div className="overflow-x-auto" style={{ display: corpMatrix?.eligible && !(showBankDetail && hasBankDetail) ? 'none' : 'block' }}>
               <table className="w-full text-sm" data-testid="billing-consolidation-table">
                 <thead>
                   <tr className="bg-slate-700 text-white">
@@ -630,7 +661,8 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
                     const bsCalc = item.total_usd * rateNum;
                     const costoUnitBs = (item.quantity > 0 && rateNum > 0) ? (bsCalc / item.quantity) : 0;
                     return (
-                      <tr key={idx} className="border-b border-slate-100 hover:bg-slate-50">
+                      <Fragment key={idx}>
+                      <tr className="border-b border-slate-100 hover:bg-slate-50" data-testid={`billing-row-${idx}`}>
                         <td className="px-3 py-2 text-slate-800 text-xs">{item.name}</td>
                         <td className="px-3 py-2 text-center text-slate-600 text-xs">{item.quantity}</td>
                         <td className="px-3 py-2 text-right font-mono text-xs text-slate-800">${item.total_usd.toFixed(2)}</td>
@@ -642,6 +674,8 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
                           {rateNum > 0 ? `Bs. ${bsCalc.toFixed(2)}` : '—'}
                         </td>
                       </tr>
+                      {showBankDetail && <BankDetailRows item={item} rateNum={rateNum} />}
+                      </Fragment>
                     );
                   })}
                 </tbody>
