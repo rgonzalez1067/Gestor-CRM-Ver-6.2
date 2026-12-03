@@ -14,6 +14,17 @@ import { toast } from 'sonner';
  *  3. Fecha de facturación con auto-lookup de tasa histórica BCV
  *  4. Tabla de Instrucción de Facturación consolidada
  */
+// Medios de Pago: se recalcula con las tarifas y cantidades vigentes (cotizaciones modificadas
+// pueden traer un total_usd guardado con las cantidades anteriores).
+const lineTotalUsd = (s) => {
+  if (s.item_type === 'additional' && (s.tarifa_setup || s.tarifa_recurrente)) {
+    return ((Number(s.tarifa_setup) || 0) + (Number(s.tarifa_recurrente) || 0))
+      * (Number(s.cantidad_cajas) || 1) * (Number(s.cantidad_bancos) || 1);
+  }
+  return s.total_usd || s.subtotal_usd || 0;
+};
+
+
 export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes, config }) {
   const [paymentFiles, setPaymentFiles] = useState([]);
   const [approvalFiles, setApprovalFiles] = useState([]);
@@ -116,7 +127,7 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
           implMap[name] = { name, quantity: 0, total_usd: 0, unit_price_usd: s.unit_price_usd || s.price || 0, section: 'Implementación' };
         }
         implMap[name].quantity += (s.quantity || 1);
-        implMap[name].total_usd += (s.total_usd || s.subtotal_usd || 0);
+        implMap[name].total_usd += lineTotalUsd(s);
       }
       out.push(...Object.values(implMap));
       // Sección 2: Pinpads (ft_equipment_items)
@@ -187,7 +198,7 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
         map[name] = { name, quantity: 0, total_usd: 0, unit_price_usd: s.unit_price_usd || s.price || 0 };
       }
       map[name].quantity += (s.quantity || 1);
-      map[name].total_usd += (s.total_usd || s.subtotal_usd || 0);
+      map[name].total_usd += lineTotalUsd(s);
     }
     return Object.values(map);
   }, [quote, isEquipmentQuote, tokenizadorLine]);

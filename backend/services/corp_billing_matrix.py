@@ -35,6 +35,13 @@ def is_corp_matrix_eligible(quote: dict) -> bool:
 
 
 def _item_total_usd(s: dict) -> float:
+    # Medios de Pago: recalculado con tarifas y cantidades vigentes (cotizaciones modificadas).
+    if s.get("item_type") == "additional" and (s.get("tarifa_setup") or s.get("tarifa_recurrente")):
+        try:
+            return (float(s.get("tarifa_setup") or 0) + float(s.get("tarifa_recurrente") or 0)) \
+                * float(s.get("cantidad_cajas") or 1) * float(s.get("cantidad_bancos") or 1)
+        except (TypeError, ValueError):
+            pass
     v = s.get("total_usd")
     if v is None:
         v = s.get("subtotal_usd")

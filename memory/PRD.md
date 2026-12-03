@@ -5066,3 +5066,7 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 
 ## 2026-12-03 — Respaldar/Restaurar usuarios en Creación de Usuarios (admin)
 - UsersBackupActions (components/users) en UserManagement.jsx: export /admin/migration/user-permissions/export (users+profiles JSON), restaurar con vista previa, modo Agregar/actualizar o Réplica exacta y confirmación. Operador protegido (ver _apply_upsert_docs).
+
+## 2026-12-03 — Aprobación: Medios de Pago recalculados con cantidades vigentes
+- Quotes.jsx (2 rutas de guardado): services additional total_usd = (tarifa_setup+tarifa_recurrente)*cajas*bancos (antes priorizaba item.total_usd obsoleto).
+- ApprovalBillingModal lineTotalUsd y corp_billing_matrix._item_total_usd recalculan items additional para cotizaciones ya guardadas.
