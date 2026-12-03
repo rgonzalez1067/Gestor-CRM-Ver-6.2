@@ -5063,3 +5063,6 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 ## 2026-12-02 — Consolidación de Referentes por grupos (solo admin)
 - GET /referentes/{id}/similar (difflib + jaccard + contención, sin acentos/sufijos legales, umbral 0.72); POST /referentes/consolidate {target_id, source_ids[], deactivate_sources} mueve todos los contactos, inactiva/fusiona orígenes (merged_into), registra bitácora referentes_consolidados.
 - UI: botón Consolidar (icono Users) por fila en Catálogos > Referentes → ConsolidateReferentesDialog con sugeridos, destino buscable y confirmación.
+
+## 2026-12-03 — Respaldar/Restaurar usuarios en Creación de Usuarios (admin)
+- UsersBackupActions (components/users) en UserManagement.jsx: export /admin/migration/user-permissions/export (users+profiles JSON), restaurar con vista previa, modo Agregar/actualizar o Réplica exacta y confirmación. Operador protegido (ver _apply_upsert_docs).

@@ -14,6 +14,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle
 } from '../components/ui/alert-dialog';
 import api from '../utils/api';
+import { UsersBackupActions } from '../components/users/UsersBackupActions';
 import { toast } from 'sonner';
 
 // Configuración de sedes
@@ -92,6 +93,8 @@ export const UserManagement = () => {
   useEffect(() => {
     fetchUsers();
   }, []);
+
+  const isAdminUser = (() => { try { return (JSON.parse(localStorage.getItem('user') || '{}').role || '').toLowerCase() === 'admin'; } catch { return false; } })();
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -297,14 +300,17 @@ export const UserManagement = () => {
             </h1>
             <p className="text-slate-600 mt-1">Administración de cuentas y perfiles de colaboradores</p>
           </div>
-          <Button 
-            onClick={handleOpenCreateModal}
-            className="bg-brand-green-600 hover:bg-brand-green-700"
-            data-testid="create-user-btn"
-          >
-            <Plus size={18} className="mr-2" />
-            Nuevo Usuario
-          </Button>
+          <div className="flex items-center gap-2">
+            {isAdminUser && <UsersBackupActions onRestored={fetchUsers} />}
+            <Button 
+              onClick={handleOpenCreateModal}
+              className="bg-brand-green-600 hover:bg-brand-green-700"
+              data-testid="create-user-btn"
+            >
+              <Plus size={18} className="mr-2" />
+              Nuevo Usuario
+            </Button>
+          </div>
         </div>
 
         {/* Filtros y Búsqueda */}
