@@ -1425,21 +1425,43 @@ export const Quotes = () => {
     }
   };
 
+  // Nombre del recurrente vinculado en catálogo a un producto de Setup (o null).
+  const linkedRecurringName = (productName) => {
+    const linkedId = findServicePrice(productName).linked_recurring_service_id;
+    return linkedId ? (getServiceById(linkedId)?.name || null) : null;
+  };
+
+  // Quita (o descuenta un banco de) los recurrentes vinculados a un ítem de Setup eliminado.
+  // Funciona también en cotizaciones modificadas, donde el vínculo por ID no se conserva.
+  const dropLinkedRecurrents = (recurringItems, removed, remainingSetup) => {
+    const name = removed.medio_pago_name || removed.name;
+    const recName = linkedRecurringName(name);
+    const norm = (t) => (t || '').trim().toLowerCase();
+    const stillUsed = recName
+      ? remainingSetup.filter(i => norm(linkedRecurringName(i.medio_pago_name || i.name)) === norm(recName)).length
+      : 0;
+    return (recurringItems || []).flatMap(r => {
+      const byId = removed.id && (r.sourceServiceId === removed.id || r.id === `recurring_from_additional_${removed.id}`);
+      const byCatalog = recName && norm(r.medio_pago_name) === norm(recName)
+        && ![...RECURRING_BASIC_CONCEPTS, ...RECURRING_OTHER_CONCEPTS].some(c => norm(c.name) === norm(r.medio_pago_name));
+      const byComplement = r.isComplement && norm(r.linkedTo) === norm(name)
+        && !remainingSetup.some(i => norm(i.medio_pago_name) === norm(name));
+      if (!byId && !byCatalog && !byComplement) return [r];
+      if (byCatalog && stillUsed > 0) {
+        return [{ ...r, cantidad_bancos: Math.max(1, (r.cantidad_bancos || 1) - 1), totalOverride: undefined }];
+      }
+      return [];
+    });
+  };
+
   const removeAdditionalItem = (index) => {
     const itemToRemove = quoteData.additional_items[index];
-    
-    // Remover también los recurrentes vinculados a este item
-    const filteredRecurringBasic = quoteData.recurring_basic_items.filter(
-      r => r.sourceServiceId !== itemToRemove.id
-    );
-    
-    // Re-consolidar recurrentes después de eliminar
-    const consolidatedRecurring = consolidateRecurringItems(filteredRecurringBasic);
-
+    const remaining = quoteData.additional_items.filter((_, i) => i !== index);
     setQuoteData({
       ...quoteData,
-      additional_items: quoteData.additional_items.filter((_, i) => i !== index),
-      recurring_basic_items: consolidatedRecurring
+      additional_items: remaining,
+      recurring_basic_items: consolidateRecurringItems(dropLinkedRecurrents(quoteData.recurring_basic_items, itemToRemove, remaining)),
+      recurring_other_items: dropLinkedRecurrents(quoteData.recurring_other_items, itemToRemove, remaining),
     });
   };
 
@@ -1514,10 +1536,14 @@ export const Quotes = () => {
       return;
     }
     
+    const removed = quoteData.setup_items[index];
+    const remaining = quoteData.setup_items.filter((_, i) => i !== index);
     setQuoteData({
       ...quoteData,
-      setup_items: quoteData.setup_items.filter((_, i) => i !== index),
-      ...(quoteData.setup_items[index]?.express ? { servicio_express: false } : {}),
+      setup_items: remaining,
+      recurring_basic_items: dropLinkedRecurrents(quoteData.recurring_basic_items, removed, remaining),
+      recurring_other_items: dropLinkedRecurrents(quoteData.recurring_other_items, removed, remaining),
+      ...(removed?.express ? { servicio_express: false } : {}),
     });
     toast.success('Concepto eliminado. Los totales han sido recalculados.');
   };

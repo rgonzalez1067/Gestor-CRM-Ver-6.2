@@ -1122,6 +1122,9 @@ class QuoteUpdate(BaseModel):
     subtotal_usd: Optional[float] = None
     total_usd: Optional[float] = None
     recurring_total_usd: Optional[float] = None
+    discount_type: Optional[str] = None
+    discount_value: Optional[float] = None
+    discount_amount_usd: Optional[float] = None
     descuento: Optional[float] = None
     descuento_setup: Optional[float] = None
     descuento_recurrente: Optional[float] = None
@@ -2636,10 +2639,19 @@ async def regenerate_equipment_pdf(quote_id: str, data: dict = {}, authorization
     type_title = type_labels.get(equipment_type, equipment_type)
 
     subtotal = sum((i.get("quantity", 1) * i.get("unit_price_usd", 0)) for i in items)
+    discount_amount = round(max(0.0, min(subtotal, float(quote.get("discount_amount_usd") or 0))), 2)
+    if quote.get("discount_type") == "percent" and discount_amount > 0:
+        discount_label = f"Descuento ({float(quote.get('discount_value') or 0):g}%):"
+    else:
+        discount_label = "Descuento:"
     iva_rate = 0.0 if quote.get("iva_exempt") else 0.16
-    iva = round(subtotal * iva_rate, 2)
-    total = round(subtotal + iva, 2)
+    iva = round((subtotal - discount_amount) * iva_rate, 2)
+    total = round(subtotal - discount_amount + iva, 2)
     iva_label = "IVA (Exento)" if quote.get("iva_exempt") else "IVA (16%)"
+    discount_html = (
+        f'<div style="display:flex;justify-content:space-between;margin:6px 0;font-size:13px;color:#fdba74"><span>{discount_label}</span><span>-${discount_amount:,.2f}</span></div>'
+        if discount_amount > 0 else ''
+    )
 
     items_html = ""
     for item in items:
@@ -2744,6 +2756,7 @@ async def regenerate_equipment_pdf(quote_id: str, data: dict = {}, authorization
         </div>
         <div style="background:#1e293b;color:white;padding:20px;border-radius:8px;min-width:250px">
             <div style="display:flex;justify-content:space-between;margin:6px 0;font-size:13px"><span>Subtotal:</span><span>${subtotal:,.2f}</span></div>
+            {discount_html}
             <div style="display:flex;justify-content:space-between;margin:6px 0;font-size:13px"><span>{iva_label}:</span><span>${iva:,.2f}</span></div>
             <div style="display:flex;justify-content:space-between;font-size:20px;font-weight:bold;border-top:1px solid #334155;padding-top:10px;margin-top:10px"><span>TOTAL:</span><span>${total:,.2f}</span></div>
         </div>

@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import api from '../utils/api';
 import { SerialsSelectorModal } from './SerialsSelectorModal';
 import { ProjectFeaturesField } from './ProjectFeaturesField';
+import { EquipmentDiscountField, calcEquipmentDiscount } from './quotes/EquipmentDiscountField';
 
 const formatCurrency = (num) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(num || 0);
 const IVA_RATE = 0.16;
@@ -20,6 +21,8 @@ export const EditEquipRepairDialog = ({ open, onClose, quote, onSaved, editMode 
   const [showJustifyModal, setShowJustifyModal] = useState(false);
   const [justification, setJustification] = useState('');
   const [saving, setSaving] = useState(false);
+  const [discountType, setDiscountType] = useState('percent');
+  const [discountValue, setDiscountValue] = useState('');
   // Catálogo de hardware
   const [catalog, setCatalog] = useState([]);
   // Dropdown state per item
@@ -83,6 +86,8 @@ export const EditEquipRepairDialog = ({ open, onClose, quote, onSaved, editMode 
       setRepairDescription(quote.repair_description || '');
       setEquipmentSerialNumber(quote.equipment_serial_number || '');
       setJustification('');
+      setDiscountType(quote.discount_type === 'amount' ? 'amount' : 'percent');
+      setDiscountValue(quote.discount_value ? String(quote.discount_value) : '');
       setActiveDropdown(null);
     }
   }, [open, quote]);
@@ -162,8 +167,10 @@ export const EditEquipRepairDialog = ({ open, onClose, quote, onSaved, editMode 
   };
 
   const subtotal = items.reduce((sum, item) => sum + (item.total_usd || 0), 0);
-  const iva = Math.round(subtotal * IVA_RATE * 100) / 100;
-  const totalConIva = Math.round((subtotal + iva) * 100) / 100;
+  const ivaRate = quote?.iva_exempt ? 0 : IVA_RATE;
+  const discountUSD = isRepair ? 0 : Math.round(calcEquipmentDiscount(discountType, discountValue, subtotal) * 100) / 100;
+  const iva = Math.round((subtotal - discountUSD) * ivaRate * 100) / 100;
+  const totalConIva = Math.round((subtotal - discountUSD + iva) * 100) / 100;
 
   const handleInitSave = () => {
     if (items.length === 0) {
@@ -213,8 +220,9 @@ export const EditEquipRepairDialog = ({ open, onClose, quote, onSaved, editMode 
       }));
 
       const newSubtotal = cleanItems.reduce((sum, i) => sum + i.total_usd, 0);
-      const newIva = Math.round(newSubtotal * IVA_RATE * 100) / 100;
-      const newTotal = Math.round((newSubtotal + newIva) * 100) / 100;
+      const newDiscount = isRepair ? 0 : Math.round(calcEquipmentDiscount(discountType, discountValue, newSubtotal) * 100) / 100;
+      const newIva = Math.round((newSubtotal - newDiscount) * ivaRate * 100) / 100;
+      const newTotal = Math.round((newSubtotal - newDiscount + newIva) * 100) / 100;
 
       // 3. Actualizar con los datos EDITADOS (nuevos items, nuevos totales)
       const updateData = {
@@ -223,6 +231,11 @@ export const EditEquipRepairDialog = ({ open, onClose, quote, onSaved, editMode 
         total_usd: newTotal,
         notes: notes,
       };
+      if (!isRepair) {
+        updateData.discount_type = newDiscount > 0 ? discountType : null;
+        updateData.discount_value = newDiscount > 0 ? (parseFloat(discountValue) || 0) : 0;
+        updateData.discount_amount_usd = newDiscount;
+      }
       if (isRepair) {
         updateData.repair_description = repairDescription;
         updateData.equipment_serial_number = equipmentSerialNumber;
@@ -283,6 +296,9 @@ export const EditEquipRepairDialog = ({ open, onClose, quote, onSaved, editMode 
             {/* Info original */}
             <div className="bg-slate-50 rounded-lg p-3 text-xs text-slate-500 border">
               <span className="font-semibold text-slate-700">Original:</span> {quote.quote_number} v{quote.version || 1} — {quote.equipment_type || (isRepair ? 'Reparación' : 'Equipos')} — Total: {formatCurrency(quote.total_usd)}
+              {Number(quote.discount_amount_usd) > 0 && (
+                <span className="ml-2 text-amber-700 font-semibold" data-testid="original-discount-badge">· Descuento aplicado: −{formatCurrency(quote.discount_amount_usd)}{quote.discount_type === 'percent' ? ` (${quote.discount_value}%)` : ''}</span>
+              )}
             </div>
 
             {/* Campos de reparación */}
@@ -414,6 +430,12 @@ export const EditEquipRepairDialog = ({ open, onClose, quote, onSaved, editMode 
             {/* Características particulares del Proyecto */}
             <ProjectFeaturesField value={notes} onChange={setNotes} testid="edit-equip-features-editor" />
 
+            {!isRepair && (
+              <EquipmentDiscountField type={discountType} value={discountValue} onTypeChange={setDiscountType}
+                onValueChange={setDiscountValue} subtotal={subtotal} discountUSD={discountUSD}
+                original={Number(quote.discount_amount_usd) || 0} />
+            )}
+
             {/* Desglose financiero */}
             <div className="bg-slate-800 text-white rounded-lg p-4">
               <div className="flex justify-between items-start">
@@ -422,8 +444,14 @@ export const EditEquipRepairDialog = ({ open, onClose, quote, onSaved, editMode 
                     <span className="text-slate-400">Subtotal:</span>
                     <span className="font-mono">{formatCurrency(subtotal)}</span>
                   </div>
+                  {discountUSD > 0 && (
+                    <div className="flex justify-between gap-8 text-sm text-amber-300" data-testid="edit-equip-discount-applied">
+                      <span>Descuento ({discountType === 'percent' ? `${parseFloat(discountValue) || 0}%` : 'monto fijo'}):</span>
+                      <span className="font-mono">−{formatCurrency(discountUSD)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between gap-8 text-sm">
-                    <span className="text-slate-400">IVA (16%):</span>
+                    <span className="text-slate-400">{quote.iva_exempt ? 'IVA (Exento)' : 'IVA (16%)'}:</span>
                     <span className="font-mono">{formatCurrency(iva)}</span>
                   </div>
                   <div className="flex justify-between gap-8 text-lg font-bold border-t border-slate-600 pt-1 mt-1">
