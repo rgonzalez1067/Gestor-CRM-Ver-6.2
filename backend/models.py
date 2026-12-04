@@ -880,6 +880,11 @@ class Quote(BaseModel):
     descuento: float = 0
     descuento_setup: float = 0
     descuento_recurrente: float = 0
+    # Descuento de cotizaciones de Equipos (sin esto el response_model los eliminaba de GET /quotes)
+    discount_type: Optional[str] = None
+    discount_value: Optional[float] = 0
+    discount_amount_usd: Optional[float] = 0
+
     # Parámetros dinámicos VPOS
     requires_pinpad_config: bool = True
     requires_vpn: bool = False

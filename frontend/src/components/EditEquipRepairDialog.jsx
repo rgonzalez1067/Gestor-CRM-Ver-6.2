@@ -232,7 +232,7 @@ export const EditEquipRepairDialog = ({ open, onClose, quote, onSaved, editMode 
         notes: notes,
       };
       if (!isRepair) {
-        updateData.discount_type = newDiscount > 0 ? discountType : null;
+        updateData.discount_type = newDiscount > 0 ? discountType : '';
         updateData.discount_value = newDiscount > 0 ? (parseFloat(discountValue) || 0) : 0;
         updateData.discount_amount_usd = newDiscount;
       }

@@ -5073,3 +5073,7 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 
 ## Dic 2026 — Aprobación: Detalle por Banco + Aviso de Diferencias
 - ApprovalBillingModal: Medios de Pago recalculados (tarifa×cajas×bancos); sub-filas por banco (toggle "Detalle por banco"); alerta ámbar con Guardado vs Recalculado por concepto (components/approval/BillingReviewParts.jsx). En Corp, la tabla consolidada se muestra bajo la matriz solo con el detalle por banco activo. QA iteration_416 PASS.
+
+## Dic 2026 — Fixes cotizador
+- Eliminar Medio de Pago/ítem de Setup elimina (o descuenta un banco de) su recurrente vinculado por catálogo (linked_recurring_service_id), también en cotizaciones modificadas (Quotes.jsx dropLinkedRecurrents).
+- Modificación de Cotizaciones de Equipos: muestra descuento original y permite editar/agregar descuento (EditEquipRepairDialog + quotes/EquipmentDiscountField.jsx); backend QuoteUpdate/Quote con discount_*; PDF regenerado incluye descuento. QA iteration_417 PASS.

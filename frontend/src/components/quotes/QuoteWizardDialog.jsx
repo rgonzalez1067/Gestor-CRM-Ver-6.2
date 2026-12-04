@@ -1853,6 +1853,7 @@ export const QuoteWizardDialog = ({ ctx }) => {
                                 onClick={() => removeAdditionalItem(realIndex)}
                                 className="h-7 w-7 p-0 text-red-500 hover:text-red-700 hover:bg-red-50"
                                 title="Eliminar"
+                                data-testid={`additional-remove-${index}`}
                               >
                                 <Trash2 size={14} />
                               </Button>
