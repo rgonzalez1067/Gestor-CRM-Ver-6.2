@@ -8,13 +8,14 @@ import { CONTACT_PURPOSES } from '../../../utils/contactPurposes';
 const ROLES = ['Administrativo', 'Financiero', 'Técnico', 'Cuentas por Pagar', 'Operativo', 'Propietario', 'Director', 'Integrador'];
 const FIELDS = ['full_name', 'email', 'phone', 'role', 'purposes'];
 const blank = { full_name: '', email: '', phone: '', role: 'Administrativo', purposes: [] };
-const same = (a, b) => FIELDS.every(f => JSON.stringify(a[f] || (f === 'purposes' ? [] : '')) === JSON.stringify(b[f] || (f === 'purposes' ? [] : '')));
+const same = (a, b) => Object.keys({ ...a, ...b }).filter(f => FIELDS.includes(f)).every(f => JSON.stringify(a[f] || (f === 'purposes' ? [] : '')) === JSON.stringify(b[f] || (f === 'purposes' ? [] : '')));
 
 const buildOps = (rows) => rows.flatMap(r => {
   if (r.isNew) return r.deleted || !r.cur.full_name.trim() ? [] : [{ op: 'add', contact: r.cur }];
   if (r.deleted) return [{ op: 'delete', key: r.key }];
   if (r.copyAll) return [{ op: 'copy', key: r.key, contact: r.cur }];
-  return same(r.orig, r.cur) ? [] : [{ op: 'update', key: r.key, contact: r.cur }];
+  const changed = Object.fromEntries(FIELDS.filter(f => !same({ [f]: r.orig[f] }, { [f]: r.cur[f] })).map(f => [f, r.cur[f]]));
+  return Object.keys(changed).length ? [{ op: 'update', key: r.key, contact: changed }] : [];
 });
 
 const Row = ({ r, total, onPatch, idx }) => {

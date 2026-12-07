@@ -5082,3 +5082,8 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 - GET /projects/{id}/suggested-contacts usa client_hierarchy.lineage: Sucursal, RIF, Marca, Grupo Económico (+ RIF adicionales del proyecto) con level_label/level_name/purposes.
 - ProjectDetail: columnas Nivel y Uso, filtro por uso (ContactInheritanceParts.jsx); eliminado prefiltro 'implementacion'; "Seleccionar todos" respeta el filtro. QA iteration_418.
 - Chat de proyectos: administradores pueden escribir en cualquier chat (project_chat._access).
+
+## Dic 2026 — Acciones masivas: Contactos y Asignar solo Marca
+- Marcas y Razón Social: acción "Mantenimiento de Contactos" (MassContactsEditor.jsx; POST /marcas|clients/mass-contacts; mass-action action=contacts con ops add/update(parcial)/copy/delete por correo).
+- Razón Social: acción "Asignar solo Marca" (brand_only; grupo tomado de la marca). QA iteration_419 PASS.
+- Pendiente (menor): bitácora de cambios masivos; contactos sin correo no editables en masa; add con correo existente fusiona.

@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the mass 'Mantenimiento de Contactos' action for Marcas and Razón Social, and the new 'Asignar solo Marca' action on Razón Social, through both the backend and the UI. Backend: 15 of 15 pytest tests pass, covering: the contact summary listing every contact once (deduplicated by email) with counts; add, update, copy and delete; the 400 errors for an invalid email, a missing name or no changes; adding an existing email in different capitals without creating a duplicate; the clients endpoint; brand_only with a grouped brand (the RIF takes the brand's group); brand_only with an ungrouped brand (the group is cleared); branches skipped with the reason 'Hereda la Marca de su Tienda Principal'; an invalid brand returning 400; the existing group_brand action still working; and a read-only summary over real brands. UI on /marcas (3 TEST brands): the menu shows 'Mantenimiento de Contactos'. The dialog lists 2 distinct contacts with 'En 1 de 3' and 'En 2 de 3', and the copy button appears only on contacts not held by every selected brand. Apply is disabled until something changes. An invalid email shows the error toast 'Cada contacto requiere nombre y correo válido'. Add (with phone, role and a purpose), modify phone plus copy to all, and delete (the icon turns into undo) were all applied in one run and confirmed via GET on all 3 brands. UI on /clients: the menu shows 'Asignar solo Marca' and 'Mantenimiento de Contactos'. A mass contact add was persisted. In the brand_only dialog Apply is disabled until a brand is picked, and the options read 'Marca · Grupo'. Applying it set marca_id and the group from the brand on the RIF, the branch inherited them, and the table refreshed to show the new brand.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/marcas|clients/mass-action action=contacts op=update", "issue": "The update sends the whole contact (name, role, purposes) as it appears in the first matching record, so changing only the phone overwrites role and purposes in other records where they differ. The summary also shows only the first record's values, which can mislead the user."},
+      {"endpoint": "op=update on a contact with no email (key 'name:...')", "issue": "_clean_contact requires an email for update and copy. A real contact without an email therefore cannot be edited in bulk (400 'Cada contacto requiere nombre y correo válido'); it can only be deleted."},
+      {"endpoint": "op=add with an email that already exists", "issue": "The add silently merges into and overwrites the existing contact's data instead of skipping it or warning. Separately, an update that changes the email to one already present in the same record creates a duplicate."},
+      {"endpoint": "mass-action contacts / brand_only", "issue": "No audit or bitácora entry (client_logs) is written for the mass changes."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "MassContactsEditor", "issues": ["The email inputs (col-span-3) cut off long addresses such as test_ui_shared419@examp…, so the email is not fully readable.", "Rows are sorted by name, so a row's position can differ from what the user expects. This is acceptable."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter419_mass_contacts_brand_only.py", "/app/backend/tests/ui_fixture_iter419_mass_contacts.py", "/app/test_reports/pytest/pytest_iter419.xml"],
+  "action_items": [
+    "Optional: in bulk updates, send only the fields that changed, so values that differ between records are not overwritten.",
+    "Optional: allow bulk editing of contacts that have no email, or hide the edit fields for them.",
+    "Optional: write a client_logs or audit entry for mass contact and brand_only changes.",
+    "Update /app/memory/test_credentials.md: qa.integradores@megasoft.com.ve does NOT exist in the DB (login returns 401), and rgonzalez has must_change_password=True."
+  ],
+  "critical_code_review_comments": [
+    "_apply_contact_ops, update op: res[idx] = {**res[idx], **data, 'first_name': full_name} keeps the old last_name. If any view builds the name from first_name + last_name, the last name will appear twice.",
+    "_mass_contacts validates every op before writing (good). It does not report brand ids that were not found; the brands endpoint filters them out first, so this is fine.",
+    "brand_only reuses prepare_client_data, which recalculates inheritance and inherit_overrides for the RIF. This is expected, but it can change inherited fields such as segment and categoría on the RIF."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter419_mass_contacts_brand_only.py", "/app/backend/tests/ui_fixture_iter419_mass_contacts.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "The qa.integradores account does not exist: one login attempt returned 'Credenciales inválidas', and the user is not in the DB. A temporary admin test_iter419_admin@example.com (user_test_iter419) was created with config.hash_password and then deleted, together with its 8 sessions. rgonzalez was not touched.",
+  "seed_data_creation": "All of these were created through the API and deleted by id afterwards (0 left over): the groups TEST_Grupo419_* and TEST_UIGrupo419, the brands TEST_Marca*419* and TEST_UIMarca419 A/B/C, and the clients TEST_RS419_* and TEST_UIRS419 (principal plus branch). No real client had its marca changed. Real brands and clients I checked against snapshots (mrc_31c33f7f5cb5, mrc_ed3e14242afb, mrc_f14928f54fdc, cli_05f6268761c7, cli_c4f9b37888d5, cli_dc77d71c6d98) are UNCHANGED.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: REACT_APP_BACKEND_URL=... pytest tests/test_iter419_mass_contacts_brand_only.py -p no:xdist. It needs an admin; it defaults to test_iter419_admin@example.com / TestIter419*Admin through the ITER419_EMAIL and ITER419_PWD env vars, so recreate that user first. In the Razón Social table branches appear only under drilldown-toggle-{id} and are read-only there, so branch selection there could not be tested in the UI; the backend skip of branches was verified with pytest. Selection is cleared after each mass action."
+}

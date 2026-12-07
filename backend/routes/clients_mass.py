@@ -134,6 +134,17 @@ def _clean_contact(c: dict) -> dict:
     return out
 
 
+def _partial_contact(c: dict) -> dict:
+    """Solo los campos modificados: no pisa los valores propios de cada registro."""
+    out = {f: c[f] for f in CONTACT_FIELDS if f in c}
+    for f in ("full_name", "email"):
+        if f in out:
+            out[f] = (out[f] or "").strip()
+            if not out[f] or (f == "email" and "@" not in out[f]):
+                raise HTTPException(status_code=400, detail="Cada contacto requiere nombre y correo válido")
+    return out
+
+
 def _apply_contact_ops(contacts: list, ops: list) -> tuple[list, bool]:
     """ops: [{op: delete|update|add|copy, key, contact}] — devuelve (contactos, cambió)."""
     res = [dict(c) for c in (contacts or [])]
@@ -143,10 +154,14 @@ def _apply_contact_ops(contacts: list, ops: list) -> tuple[list, bool]:
         idx = next((i for i, c in enumerate(res) if _ckey(c) == key), None) if key else None
         if op == "delete" and idx is not None:
             res.pop(idx); changed = True
-        elif op in ("update", "copy", "add"):
-            data = _clean_contact(o.get("contact") or {})
-            if idx is None and op == "update":
+        elif op == "update":
+            if idx is None:
                 continue
+            data = _partial_contact(o.get("contact") or {})
+            res[idx] = {**res[idx], **data, **({"first_name": data["full_name"]} if "full_name" in data else {})}
+            changed = True
+        elif op in ("copy", "add"):
+            data = _clean_contact(o.get("contact") or {})
             if idx is None:
                 dup = next((i for i, c in enumerate(res) if _ckey(c) == _ckey(data)), None)
                 if dup is None:
@@ -163,8 +178,10 @@ async def _mass_contacts(coll, id_field: str, ids: list, ops: list, label) -> di
     if not ops:
         raise HTTPException(status_code=400, detail="No hay cambios de contactos para aplicar")
     for o in ops:
-        if o.get("op") in ("update", "copy", "add"):
+        if o.get("op") in ("copy", "add"):
             _clean_contact(o.get("contact") or {})
+        elif o.get("op") == "update":
+            _partial_contact(o.get("contact") or {})
     docs = await coll.find({id_field: {"$in": ids}}, {"_id": 0}).to_list(len(ids))
     updated, skipped = [], []
     now = datetime.now(UTC).isoformat()
