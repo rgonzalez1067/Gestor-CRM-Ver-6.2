@@ -27,14 +27,14 @@ endobj
 /F1 6 0 R
 /F2 7 0 R
 /F3 8 0 R
-/F180d90acb-9ae9-4b26-bed5-e6fc29ec36fb <<
+/F16bd9f003-f23b-460e-80b4-1e0cb7c45b15 <<
 /BaseFont /Helvetica
 /Encoding /WinAnsiEncoding
 /Name /F1
 /Subtype /Type1
 /Type /Font
 >>
-/F2d7d9c3c6-6806-4460-bd54-b2ad9f438f8d <<
+/F2ee0417f6-17a6-41ac-85c8-c41b41698007 <<
 /BaseFont /Helvetica-Bold
 /Encoding /WinAnsiEncoding
 /Name /F2
@@ -45,7 +45,7 @@ endobj
 /XObject <<
 /FormXob.565f5aa9167e75ef23af7458965f766d 11 0 R
 >>
-/ProcSet [ /Text /ImageI /ImageC /ImageB /PDF ]
+/ProcSet [ /PDF /Text /ImageI /ImageB /ImageC ]
 >>
 /Rotate 0
 /Trans <<
@@ -506,7 +506,7 @@ BT
 1 0 0 1 0 3 Tm
 /F2 13 Tf
 16 TL
-(03\05712\0572026) Tj
+(04\05712\0572026) Tj
 T*
 ET
 Q
@@ -532,7 +532,7 @@ BT
 1 0 0 1 0 3 Tm
 /F2 13 Tf
 16 TL
-(31\05712\0572026) Tj
+(01\05701\0572027) Tj
 T*
 ET
 Q
@@ -588,7 +588,7 @@ W
 n
 1 0 0 1 0 0 cm
 BT
-/F180d90acb-9ae9-4b26-bed5-e6fc29ec36fb 12 Tf
+/F16bd9f003-f23b-460e-80b4-1e0cb7c45b15 12 Tf
 14.4 TL
 ET
 q
@@ -602,7 +602,7 @@ n
 562 712 l
 S
 BT
-/F2d7d9c3c6-6806-4460-bd54-b2ad9f438f8d 10 Tf
+/F2ee0417f6-17a6-41ac-85c8-c41b41698007 10 Tf
 12 TL
 ET
 0 0.266667 0.486275 rg
@@ -612,13 +612,13 @@ BT
 T*
 ET
 BT
-/F180d90acb-9ae9-4b26-bed5-e6fc29ec36fb 8 Tf
+/F16bd9f003-f23b-460e-80b4-1e0cb7c45b15 8 Tf
 9.6 TL
 ET
 0.4 0.4 0.4 rg
 BT
 1 0 0 1 495.288 724 Tm
-(Fecha\072\04003\05712\0572026) Tj
+(Fecha\072\04004\05712\0572026) Tj
 T*
 ET
 0.933333 0.933333 0.933333 RG
@@ -628,7 +628,7 @@ n
 562 40 l
 S
 BT
-/F180d90acb-9ae9-4b26-bed5-e6fc29ec36fb 8 Tf
+/F16bd9f003-f23b-460e-80b4-1e0cb7c45b15 8 Tf
 9.6 TL
 ET
 0.4 0.4 0.4 rg
@@ -715,14 +715,14 @@ endobj
 /F1 6 0 R
 /F2 7 0 R
 /F3 8 0 R
-/F18db7d6d8-be80-4ca5-b951-de8fbd6f81e3 <<
+/F173e5d39d-61c2-451a-8062-a4f574688cfa <<
 /BaseFont /Helvetica
 /Encoding /WinAnsiEncoding
 /Name /F1
 /Subtype /Type1
 /Type /Font
 >>
-/F2c0c85016-c29a-40e4-aec0-edb2d58eb03e <<
+/F2475e18dc-6f2c-42bf-a90b-66dbce0460a9 <<
 /BaseFont /Helvetica-Bold
 /Encoding /WinAnsiEncoding
 /Name /F2
@@ -733,7 +733,7 @@ endobj
 /XObject <<
 /FormXob.565f5aa9167e75ef23af7458965f766d 16 0 R
 >>
-/ProcSet [ /Text /ImageI /ImageC /ImageB /PDF ]
+/ProcSet [ /PDF /Text /ImageI /ImageB /ImageC ]
 >>
 /Rotate 0
 /Trans <<
@@ -745,7 +745,7 @@ endobj
 endobj
 13 0 obj
 <<
-/Length 6098
+/Length 5584
 >>
 stream
 q
@@ -1042,23 +1042,19 @@ q
 1 0 0 1 56 453 cm
 Q
 q
-1 0 0 1 66 277 cm
+1 0 0 1 66 321 cm
 q
 0.733333 0.968627 0.815686 rg
 n
-0 176 160 -22 re
+0 132 160 -22 re
 f*
 0.74902 0.858824 0.996078 rg
 n
-160 176 230 -22 re
+160 132 230 -22 re
 f*
 0.984314 0.74902 0.141176 rg
 n
-390 176 90 -22 re
-f*
-0.960784 0.960784 0.960784 rg
-n
-0 132 480 -22 re
+390 132 90 -22 re
 f*
 0.960784 0.960784 0.960784 rg
 n
@@ -1074,69 +1070,23 @@ BT
 12 TL
 ET
 BT
-1 0 0 1 6 162 Tm
+1 0 0 1 6 118 Tm
 (Bancos) Tj
 T*
 ET
 BT
-1 0 0 1 166 162 Tm
+1 0 0 1 166 118 Tm
 (Productos) Tj
 T*
 ET
 BT
-1 0 0 1 395.9895 162 Tm
+1 0 0 1 395.9895 118 Tm
 (Cantidad\040de\040Cajas) Tj
 T*
 ET
 BT
 /F1 9 Tf
 12 TL
-ET
-BT
-1 0 0 1 6 140 Tm
-(Banco\040Nacional\040de\040Crédito) Tj
-T*
-ET
-q
-1 0 0 1 166 138.5 cm
-q
-0 0 0 rg
-BT
-1 0 0 1 0 1.5 Tm
-/F1 7.5 Tf
-9 TL
-(Cambio\040Pago\040Movil) Tj
-T*
-ET
-Q
-Q
-BT
-1 0 0 1 429.996 140 Tm
-(40) Tj
-T*
-ET
-BT
-1 0 0 1 6 118 Tm
-(Banco\040Nacional\040de\040Crédito) Tj
-T*
-ET
-q
-1 0 0 1 166 116.5 cm
-q
-0 0 0 rg
-BT
-1 0 0 1 0 1.5 Tm
-/F1 7.5 Tf
-9 TL
-(Debito\040Inmediato\040\133Imple\135) Tj
-T*
-ET
-Q
-Q
-BT
-1 0 0 1 429.996 118 Tm
-(40) Tj
-T*
 ET
 BT
 1 0 0 1 6 96 Tm
@@ -1151,7 +1101,7 @@ BT
 1 0 0 1 0 1.5 Tm
 /F1 7.5 Tf
 9 TL
-(Tarjetas\040de\040Crédito\057Débito\040liquidación\040en\040Bs) Tj
+(Debito\040Inmediato\040\133Imple\135) Tj
 T*
 ET
 Q
@@ -1174,7 +1124,7 @@ BT
 1 0 0 1 0 1.5 Tm
 /F1 7.5 Tf
 9 TL
-(Pago\040C2P) Tj
+(Tarjetas\040de\040Crédito\057Débito\040liquidación\040en\040Bs) Tj
 T*
 ET
 Q
@@ -1259,8 +1209,8 @@ q
 0.878431 0.878431 0.878431 RG
 0.5 w
 n
-0 176 m
-480 176 l
+0 132 m
+480 132 l
 S
 n
 0 0 m
@@ -1268,18 +1218,10 @@ n
 S
 n
 0 0 m
-0 176 l
+0 132 l
 S
 n
 480 0 m
-480 176 l
-S
-n
-0 154 m
-480 154 l
-S
-n
-0 132 m
 480 132 l
 S
 n
@@ -1304,17 +1246,17 @@ n
 S
 n
 160 0 m
-160 176 l
+160 132 l
 S
 n
 390 0 m
-390 176 l
+390 132 l
 S
 Q
 Q
 Q
 q
-1 0 0 1 66 249 cm
+1 0 0 1 66 293 cm
 q
 0.945098 0.960784 0.976471 rg
 n
@@ -1332,7 +1274,7 @@ T*
 ET
 BT
 1 0 0 1 426.66 10 Tm
-(280) Tj
+(200) Tj
 T*
 ET
 q
@@ -1348,7 +1290,7 @@ Q
 Q
 Q
 q
-1 0 0 1 56 234 cm
+1 0 0 1 56 278 cm
 Q
 Q
 q
@@ -1357,7 +1299,7 @@ W
 n
 1 0 0 1 0 0 cm
 BT
-/F18db7d6d8-be80-4ca5-b951-de8fbd6f81e3 12 Tf
+/F173e5d39d-61c2-451a-8062-a4f574688cfa 12 Tf
 14.4 TL
 ET
 q
@@ -1371,7 +1313,7 @@ n
 562 712 l
 S
 BT
-/F2c0c85016-c29a-40e4-aec0-edb2d58eb03e 10 Tf
+/F2475e18dc-6f2c-42bf-a90b-66dbce0460a9 10 Tf
 12 TL
 ET
 0 0.266667 0.486275 rg
@@ -1381,13 +1323,13 @@ BT
 T*
 ET
 BT
-/F18db7d6d8-be80-4ca5-b951-de8fbd6f81e3 8 Tf
+/F173e5d39d-61c2-451a-8062-a4f574688cfa 8 Tf
 9.6 TL
 ET
 0.4 0.4 0.4 rg
 BT
 1 0 0 1 495.288 724 Tm
-(Fecha\072\04003\05712\0572026) Tj
+(Fecha\072\04004\05712\0572026) Tj
 T*
 ET
 0.933333 0.933333 0.933333 RG
@@ -1397,7 +1339,7 @@ n
 562 40 l
 S
 BT
-/F18db7d6d8-be80-4ca5-b951-de8fbd6f81e3 8 Tf
+/F173e5d39d-61c2-451a-8062-a4f574688cfa 8 Tf
 9.6 TL
 ET
 0.4 0.4 0.4 rg
@@ -1457,14 +1399,14 @@ endobj
 /F1 6 0 R
 /F2 7 0 R
 /F3 8 0 R
-/F13b4cf980-7747-4e3b-bea6-c7664cdabac6 <<
+/F1265a5ed3-9d3d-4981-ac77-d0719ca14794 <<
 /BaseFont /Helvetica
 /Encoding /WinAnsiEncoding
 /Name /F1
 /Subtype /Type1
 /Type /Font
 >>
-/F201bdf0ac-1c72-44a0-8013-6d1d0d49b949 <<
+/F23755144b-d97d-458d-96c9-fc08dea4bd7f <<
 /BaseFont /Helvetica-Bold
 /Encoding /WinAnsiEncoding
 /Name /F2
@@ -1475,7 +1417,7 @@ endobj
 /XObject <<
 /FormXob.565f5aa9167e75ef23af7458965f766d 21 0 R
 >>
-/ProcSet [ /Text /ImageI /ImageC /ImageB /PDF ]
+/ProcSet [ /PDF /Text /ImageI /ImageB /ImageC ]
 >>
 /Rotate 0
 /Trans <<
@@ -1732,7 +1674,7 @@ BT
 /F1 9 Tf
 12 TL
 29.474 0 Td
-(\044912\05600) Tj
+(\044768\05600) Tj
 T*
 -29.474 0 Td
 ET
@@ -1762,7 +1704,7 @@ BT
 /F1 9 Tf
 12 TL
 27.474 0 Td
-(\044400\05600) Tj
+(\044320\05600) Tj
 T*
 -27.474 0 Td
 ET
@@ -1792,7 +1734,7 @@ BT
 /F2 9 Tf
 12 TL
 11.968 0 Td
-(\0441\054312\05600) Tj
+(\0441\054088\05600) Tj
 T*
 -11.968 0 Td
 ET
@@ -1807,7 +1749,7 @@ BT
 /F1 9 Tf
 12 TL
 34.478 0 Td
-(\04432\05680) Tj
+(\04427\05620) Tj
 T*
 -34.478 0 Td
 ET
@@ -1880,7 +1822,7 @@ BT
 /F1 9 Tf
 12 TL
 29.474 0 Td
-(\044701\05620) Tj
+(\044563\05620) Tj
 T*
 -29.474 0 Td
 ET
@@ -1895,7 +1837,7 @@ BT
 /F2 9 Tf
 12 TL
 11.968 0 Td
-(\0441\054185\05620) Tj
+(\0441\054047\05620) Tj
 T*
 -11.968 0 Td
 ET
@@ -1910,7 +1852,7 @@ BT
 /F1 9 Tf
 12 TL
 34.478 0 Td
-(\04429\05663) Tj
+(\04426\05618) Tj
 T*
 -34.478 0 Td
 ET
@@ -1939,7 +1881,7 @@ BT
 /F2 9 Tf
 12 TL
 21.968 0 Td
-(\0441\054396\05600) Tj
+(\0441\054252\05600) Tj
 T*
 -21.968 0 Td
 ET
@@ -1969,7 +1911,7 @@ BT
 /F2 9 Tf
 12 TL
 27.474 0 Td
-(\044400\05600) Tj
+(\044320\05600) Tj
 T*
 -27.474 0 Td
 ET
@@ -1984,7 +1926,7 @@ BT
 /F2 9 Tf
 12 TL
 29.474 0 Td
-(\044701\05620) Tj
+(\044563\05620) Tj
 T*
 -29.474 0 Td
 ET
@@ -2000,7 +1942,7 @@ BT
 /F2 10 Tf
 12 TL
 7.52 0 Td
-(\0442\054497\05620) Tj
+(\0442\054135\05620) Tj
 T*
 -7.52 0 Td
 ET
@@ -2141,7 +2083,7 @@ W
 n
 1 0 0 1 0 0 cm
 BT
-/F13b4cf980-7747-4e3b-bea6-c7664cdabac6 12 Tf
+/F1265a5ed3-9d3d-4981-ac77-d0719ca14794 12 Tf
 14.4 TL
 ET
 q
@@ -2155,7 +2097,7 @@ n
 562 712 l
 S
 BT
-/F201bdf0ac-1c72-44a0-8013-6d1d0d49b949 10 Tf
+/F23755144b-d97d-458d-96c9-fc08dea4bd7f 10 Tf
 12 TL
 ET
 0 0.266667 0.486275 rg
@@ -2165,13 +2107,13 @@ BT
 T*
 ET
 BT
-/F13b4cf980-7747-4e3b-bea6-c7664cdabac6 8 Tf
+/F1265a5ed3-9d3d-4981-ac77-d0719ca14794 8 Tf
 9.6 TL
 ET
 0.4 0.4 0.4 rg
 BT
 1 0 0 1 495.288 724 Tm
-(Fecha\072\04003\05712\0572026) Tj
+(Fecha\072\04004\05712\0572026) Tj
 T*
 ET
 0.933333 0.933333 0.933333 RG
@@ -2181,7 +2123,7 @@ n
 562 40 l
 S
 BT
-/F13b4cf980-7747-4e3b-bea6-c7664cdabac6 8 Tf
+/F1265a5ed3-9d3d-4981-ac77-d0719ca14794 8 Tf
 9.6 TL
 ET
 0.4 0.4 0.4 rg
@@ -2241,14 +2183,14 @@ endobj
 /F1 6 0 R
 /F2 7 0 R
 /F3 8 0 R
-/F1fbb70c51-a258-4dd4-ac5e-98a714fa9177 <<
+/F118a8f61b-13b0-4831-aa9c-1874559e0631 <<
 /BaseFont /Helvetica
 /Encoding /WinAnsiEncoding
 /Name /F1
 /Subtype /Type1
 /Type /Font
 >>
-/F23b3b20f3-d12a-43ce-b03c-b38ab92939a2 <<
+/F2131a1fe4-555d-4607-ad67-0fcae2a1d0cb <<
 /BaseFont /Helvetica-Bold
 /Encoding /WinAnsiEncoding
 /Name /F2
@@ -2259,7 +2201,7 @@ endobj
 /XObject <<
 /FormXob.565f5aa9167e75ef23af7458965f766d 26 0 R
 >>
-/ProcSet [ /Text /ImageI /ImageC /ImageB /PDF ]
+/ProcSet [ /PDF /Text /ImageI /ImageB /ImageC ]
 >>
 /Rotate 0
 /Trans <<
@@ -2271,7 +2213,7 @@ endobj
 endobj
 23 0 obj
 <<
-/Length 10704
+/Length 9304
 >>
 stream
 q
@@ -2294,15 +2236,11 @@ ET
 Q
 Q
 q
-1 0 0 1 63.5 462 cm
+1 0 0 1 63.5 498 cm
 q
 0 0.266667 0.486275 rg
 n
-0 204 485 -24 re
-f*
-0.960784 0.960784 0.960784 rg
-n
-0 162 485 -18 re
+0 168 485 -24 re
 f*
 0.960784 0.960784 0.960784 rg
 n
@@ -2326,32 +2264,32 @@ BT
 12 TL
 ET
 BT
-1 0 0 1 8.012 190 Tm
+1 0 0 1 8.012 154 Tm
 (N\260) Tj
 T*
 ET
 BT
-1 0 0 1 121.556 190 Tm
+1 0 0 1 121.556 154 Tm
 (Concepto) Tj
 T*
 ET
 BT
-1 0 0 1 266.828 190 Tm
+1 0 0 1 266.828 154 Tm
 (Cajas) Tj
 T*
 ET
 BT
-1 0 0 1 308.052 190 Tm
+1 0 0 1 308.052 154 Tm
 (Bancos) Tj
 T*
 ET
 BT
-1 0 0 1 366.608 190 Tm
+1 0 0 1 366.608 154 Tm
 (Tarifa) Tj
 T*
 ET
 BT
-1 0 0 1 437.944 190 Tm
+1 0 0 1 437.944 154 Tm
 (Total) Tj
 T*
 ET
@@ -2361,73 +2299,13 @@ BT
 12 TL
 ET
 BT
-1 0 0 1 10.554 170 Tm
-(1) Tj
-T*
-ET
-BT
-1 0 0 1 31 170 Tm
-(Suscripción\040PDV\057Banco) Tj
-T*
-ET
-BT
-1 0 0 1 273.608 170 Tm
-(40) Tj
-T*
-ET
-BT
-1 0 0 1 320.554 170 Tm
-(2) Tj
-T*
-ET
-BT
-1 0 0 1 368.743 170 Tm
-(\0445\05600) Tj
-T*
-ET
-BT
-1 0 0 1 434.851 170 Tm
-(\044400\05600) Tj
-T*
-ET
-BT
-1 0 0 1 10.554 152 Tm
-(2) Tj
-T*
-ET
-BT
-1 0 0 1 31 152 Tm
-(Configuración\040PDV\040en\040MServer) Tj
-T*
-ET
-BT
-1 0 0 1 273.608 152 Tm
-(40) Tj
-T*
-ET
-BT
-1 0 0 1 320.554 152 Tm
-(1) Tj
-T*
-ET
-BT
-1 0 0 1 368.743 152 Tm
-(\0443\05600) Tj
-T*
-ET
-BT
-1 0 0 1 434.851 152 Tm
-(\044120\05600) Tj
-T*
-ET
-BT
 1 0 0 1 10.554 134 Tm
-(3) Tj
+(1) Tj
 T*
 ET
 BT
 1 0 0 1 31 134 Tm
-(Configuración\040Medio\040de\040Pago\040\057\040Banco\040en\040MServe\056\056\056) Tj
+(Suscripción\040PDV\057Banco) Tj
 T*
 ET
 BT
@@ -2437,27 +2315,27 @@ T*
 ET
 BT
 1 0 0 1 320.554 134 Tm
-(7) Tj
+(2) Tj
 T*
 ET
 BT
 1 0 0 1 368.743 134 Tm
-(\0441\05600) Tj
+(\0445\05600) Tj
 T*
 ET
 BT
 1 0 0 1 434.851 134 Tm
-(\044280\05600) Tj
+(\044400\05600) Tj
 T*
 ET
 BT
 1 0 0 1 10.554 116 Tm
-(4) Tj
+(2) Tj
 T*
 ET
 BT
 1 0 0 1 31 116 Tm
-(Cambio\040Pago\040Movil\040\040\055\040Banco\040Nacional\040de\040Crédit\056\056\056) Tj
+(Configuración\040PDV\040en\040MServer) Tj
 T*
 ET
 BT
@@ -2472,22 +2350,22 @@ T*
 ET
 BT
 1 0 0 1 368.743 116 Tm
-(\0442\05600) Tj
+(\0443\05600) Tj
 T*
 ET
 BT
-1 0 0 1 436.797 116 Tm
-(\04480\05600) Tj
+1 0 0 1 434.851 116 Tm
+(\044120\05600) Tj
 T*
 ET
 BT
 1 0 0 1 10.554 98 Tm
-(5) Tj
+(3) Tj
 T*
 ET
 BT
 1 0 0 1 31 98 Tm
-(Debito\040Inmediato\040\055\040Banco\040Nacional\040de\040Crédito\040\133Imple\135) Tj
+(Configuración\040Medio\040de\040Pago\040\057\040Banco\040en\040MServe\056\056\056) Tj
 T*
 ET
 BT
@@ -2497,27 +2375,27 @@ T*
 ET
 BT
 1 0 0 1 320.554 98 Tm
-(1) Tj
+(5) Tj
 T*
 ET
 BT
 1 0 0 1 368.743 98 Tm
-(\0441\05660) Tj
+(\0441\05600) Tj
 T*
 ET
 BT
-1 0 0 1 436.797 98 Tm
-(\04464\05600) Tj
+1 0 0 1 434.851 98 Tm
+(\044200\05600) Tj
 T*
 ET
 BT
 1 0 0 1 10.554 80 Tm
-(6) Tj
+(4) Tj
 T*
 ET
 BT
 1 0 0 1 31 80 Tm
-(Tarjetas\040de\040Crédito\057Débito\040liquidación\040en\040Bs\040\056\056\056) Tj
+(Debito\040Inmediato\040\055\040Banco\040Nacional\040de\040Crédito\040\133Imple\135) Tj
 T*
 ET
 BT
@@ -2532,22 +2410,22 @@ T*
 ET
 BT
 1 0 0 1 368.743 80 Tm
-(\0442\05600) Tj
+(\0441\05660) Tj
 T*
 ET
 BT
 1 0 0 1 436.797 80 Tm
-(\04480\05600) Tj
+(\04464\05600) Tj
 T*
 ET
 BT
 1 0 0 1 10.554 62 Tm
-(7) Tj
+(5) Tj
 T*
 ET
 BT
 1 0 0 1 31 62 Tm
-(Pago\040C2P\040\055\040Banco\040Nacional\040de\040Crédito) Tj
+(Tarjetas\040de\040Crédito\057Débito\040liquidación\040en\040Bs\040\056\056\056) Tj
 T*
 ET
 BT
@@ -2562,17 +2440,17 @@ T*
 ET
 BT
 1 0 0 1 368.743 62 Tm
-(\0441\05660) Tj
+(\0442\05600) Tj
 T*
 ET
 BT
 1 0 0 1 436.797 62 Tm
-(\04464\05600) Tj
+(\04480\05600) Tj
 T*
 ET
 BT
 1 0 0 1 10.554 44 Tm
-(8) Tj
+(6) Tj
 T*
 ET
 BT
@@ -2602,7 +2480,7 @@ T*
 ET
 BT
 1 0 0 1 10.554 26 Tm
-(9) Tj
+(7) Tj
 T*
 ET
 BT
@@ -2631,8 +2509,8 @@ BT
 T*
 ET
 BT
-1 0 0 1 8.608 8 Tm
-(10) Tj
+1 0 0 1 10.554 8 Tm
+(8) Tj
 T*
 ET
 BT
@@ -2666,8 +2544,8 @@ q
 0.878431 0.878431 0.878431 RG
 0.5 w
 n
-0 204 m
-485 204 l
+0 168 m
+485 168 l
 S
 n
 0 0 m
@@ -2675,19 +2553,11 @@ n
 S
 n
 0 0 m
-0 204 l
+0 168 l
 S
 n
 485 0 m
-485 204 l
-S
-n
-0 180 m
-485 180 l
-S
-n
-0 162 m
-485 162 l
+485 168 l
 S
 n
 0 144 m
@@ -2723,29 +2593,29 @@ n
 S
 n
 25 0 m
-25 204 l
+25 168 l
 S
 n
 255 0 m
-255 204 l
+255 168 l
 S
 n
 300 0 m
-300 204 l
+300 168 l
 S
 n
 345 0 m
-345 204 l
+345 168 l
 S
 n
 410 0 m
-410 204 l
+410 168 l
 S
 Q
 Q
 Q
 q
-1 0 0 1 66 408 cm
+1 0 0 1 66 444 cm
 q
 0 0.266667 0.486275 rg
 n
@@ -2763,7 +2633,7 @@ T*
 ET
 BT
 1 0 0 1 425.82 43 Tm
-(\0441312\05600) Tj
+(\0441088\05600) Tj
 T*
 ET
 BT
@@ -2773,7 +2643,7 @@ T*
 ET
 BT
 1 0 0 1 428.044 25 Tm
-(\044209\05692) Tj
+(\044174\05608) Tj
 T*
 ET
 1 1 1 rg
@@ -2784,7 +2654,7 @@ T*
 ET
 BT
 1 0 0 1 425.82 7 Tm
-(\0441521\05692) Tj
+(\0441262\05608) Tj
 T*
 ET
 q
@@ -2800,10 +2670,10 @@ Q
 Q
 Q
 q
-1 0 0 1 56 398 cm
+1 0 0 1 56 434 cm
 Q
 q
-1 0 0 1 56 371 cm
+1 0 0 1 56 407 cm
 q
 0 0.266667 0.486275 rg
 BT
@@ -2816,15 +2686,11 @@ ET
 Q
 Q
 q
-1 0 0 1 63.5 141 cm
+1 0 0 1 63.5 213 cm
 q
 0.156863 0.654902 0.270588 rg
 n
-0 222 485 -24 re
-f*
-0.960784 0.960784 0.960784 rg
-n
-0 180 485 -18 re
+0 186 485 -24 re
 f*
 0.960784 0.960784 0.960784 rg
 n
@@ -2848,32 +2714,32 @@ BT
 12 TL
 ET
 BT
-1 0 0 1 8.012 208 Tm
+1 0 0 1 8.012 172 Tm
 (N\260) Tj
 T*
 ET
 BT
-1 0 0 1 121.556 208 Tm
+1 0 0 1 121.556 172 Tm
 (Concepto) Tj
 T*
 ET
 BT
-1 0 0 1 266.828 208 Tm
+1 0 0 1 266.828 172 Tm
 (Cajas) Tj
 T*
 ET
 BT
-1 0 0 1 308.052 208 Tm
+1 0 0 1 308.052 172 Tm
 (Bancos) Tj
 T*
 ET
 BT
-1 0 0 1 366.608 208 Tm
+1 0 0 1 366.608 172 Tm
 (Tarifa) Tj
 T*
 ET
 BT
-1 0 0 1 437.944 208 Tm
+1 0 0 1 437.944 172 Tm
 (Total) Tj
 T*
 ET
@@ -2883,73 +2749,13 @@ BT
 12 TL
 ET
 BT
-1 0 0 1 10.554 188 Tm
-(1) Tj
-T*
-ET
-BT
-1 0 0 1 31 188 Tm
-(Derecho\040de\040uso\040de\040plataforma\040MServer\040por\040PDV) Tj
-T*
-ET
-BT
-1 0 0 1 273.608 188 Tm
-(40) Tj
-T*
-ET
-BT
-1 0 0 1 320.554 188 Tm
-(1) Tj
-T*
-ET
-BT
-1 0 0 1 368.743 188 Tm
-(\0448\05600) Tj
-T*
-ET
-BT
-1 0 0 1 434.851 188 Tm
-(\044320\05600) Tj
-T*
-ET
-BT
-1 0 0 1 10.554 170 Tm
-(2) Tj
-T*
-ET
-BT
-1 0 0 1 31 170 Tm
-(Derecho\040de\040uso\040de\040plataforma\040MServer\040por\040PDV\040\056\056\056) Tj
-T*
-ET
-BT
-1 0 0 1 273.608 170 Tm
-(40) Tj
-T*
-ET
-BT
-1 0 0 1 320.554 170 Tm
-(2) Tj
-T*
-ET
-BT
-1 0 0 1 368.743 170 Tm
-(\0442\05605) Tj
-T*
-ET
-BT
-1 0 0 1 434.851 170 Tm
-(\044164\05600) Tj
-T*
-ET
-BT
 1 0 0 1 10.554 152 Tm
-(3) Tj
+(1) Tj
 T*
 ET
 BT
 1 0 0 1 31 152 Tm
-(C\100mbio\040\055\040Pago\040Móvil\040Recurrente) Tj
+(Derecho\040de\040uso\040de\040plataforma\040MServer\040por\040PDV) Tj
 T*
 ET
 BT
@@ -2964,22 +2770,22 @@ T*
 ET
 BT
 1 0 0 1 368.743 152 Tm
-(\0441\05680) Tj
+(\0448\05600) Tj
 T*
 ET
 BT
-1 0 0 1 436.797 152 Tm
-(\04472\05600) Tj
+1 0 0 1 434.851 152 Tm
+(\044320\05600) Tj
 T*
 ET
 BT
 1 0 0 1 10.554 134 Tm
-(4) Tj
+(2) Tj
 T*
 ET
 BT
 1 0 0 1 31 134 Tm
-(Debito\040Inmediato\040recurrente) Tj
+(Derecho\040de\040uso\040de\040plataforma\040MServer\040por\040PDV\040\056\056\056) Tj
 T*
 ET
 BT
@@ -2989,27 +2795,27 @@ T*
 ET
 BT
 1 0 0 1 320.554 134 Tm
-(1) Tj
+(2) Tj
 T*
 ET
 BT
 1 0 0 1 368.743 134 Tm
-(\0441\05698) Tj
+(\0442\05605) Tj
 T*
 ET
 BT
-1 0 0 1 436.797 134 Tm
-(\04479\05620) Tj
+1 0 0 1 434.851 134 Tm
+(\044164\05600) Tj
 T*
 ET
 BT
 1 0 0 1 10.554 116 Tm
-(5) Tj
+(3) Tj
 T*
 ET
 BT
 1 0 0 1 31 116 Tm
-(TDD\057TDC\040Recurrente) Tj
+(Debito\040Inmediato\040recurrente) Tj
 T*
 ET
 BT
@@ -3024,22 +2830,22 @@ T*
 ET
 BT
 1 0 0 1 368.743 116 Tm
-(\0441\05682) Tj
+(\0441\05698) Tj
 T*
 ET
 BT
 1 0 0 1 436.797 116 Tm
-(\04472\05680) Tj
+(\04479\05620) Tj
 T*
 ET
 BT
 1 0 0 1 10.554 98 Tm
-(6) Tj
+(4) Tj
 T*
 ET
 BT
 1 0 0 1 31 98 Tm
-(Pago\040C2P\040Recurrente) Tj
+(TDD\057TDC\040Recurrente) Tj
 T*
 ET
 BT
@@ -3054,17 +2860,17 @@ T*
 ET
 BT
 1 0 0 1 368.743 98 Tm
-(\0441\05665) Tj
+(\0441\05682) Tj
 T*
 ET
 BT
 1 0 0 1 436.797 98 Tm
-(\04466\05600) Tj
+(\04472\05680) Tj
 T*
 ET
 BT
 1 0 0 1 10.554 80 Tm
-(7) Tj
+(5) Tj
 T*
 ET
 BT
@@ -3094,7 +2900,7 @@ T*
 ET
 BT
 1 0 0 1 10.554 62 Tm
-(8) Tj
+(6) Tj
 T*
 ET
 BT
@@ -3124,7 +2930,7 @@ T*
 ET
 BT
 1 0 0 1 10.554 44 Tm
-(9) Tj
+(7) Tj
 T*
 ET
 BT
@@ -3153,8 +2959,8 @@ BT
 T*
 ET
 BT
-1 0 0 1 8.608 26 Tm
-(10) Tj
+1 0 0 1 10.554 26 Tm
+(8) Tj
 T*
 ET
 BT
@@ -3183,8 +2989,8 @@ BT
 T*
 ET
 BT
-1 0 0 1 8.608 8 Tm
-(11) Tj
+1 0 0 1 10.554 8 Tm
+(9) Tj
 T*
 ET
 BT
@@ -3218,8 +3024,8 @@ q
 0.878431 0.878431 0.878431 RG
 0.5 w
 n
-0 222 m
-485 222 l
+0 186 m
+485 186 l
 S
 n
 0 0 m
@@ -3227,19 +3033,11 @@ n
 S
 n
 0 0 m
-0 222 l
+0 186 l
 S
 n
 485 0 m
-485 222 l
-S
-n
-0 198 m
-485 198 l
-S
-n
-0 180 m
-485 180 l
+485 186 l
 S
 n
 0 162 m
@@ -3279,29 +3077,29 @@ n
 S
 n
 25 0 m
-25 222 l
+25 186 l
 S
 n
 255 0 m
-255 222 l
+255 186 l
 S
 n
 300 0 m
-300 222 l
+300 186 l
 S
 n
 345 0 m
-345 222 l
+345 186 l
 S
 n
 410 0 m
-410 222 l
+410 186 l
 S
 Q
 Q
 Q
 q
-1 0 0 1 66 87 cm
+1 0 0 1 66 159 cm
 q
 0.156863 0.654902 0.270588 rg
 n
@@ -3319,7 +3117,7 @@ T*
 ET
 BT
 1 0 0 1 425.82 43 Tm
-(\0441185\05620) Tj
+(\0441047\05620) Tj
 T*
 ET
 BT
@@ -3329,7 +3127,7 @@ T*
 ET
 BT
 1 0 0 1 428.044 25 Tm
-(\044189\05663) Tj
+(\044167\05655) Tj
 T*
 ET
 1 1 1 rg
@@ -3340,7 +3138,7 @@ T*
 ET
 BT
 1 0 0 1 425.82 7 Tm
-(\0441374\05683) Tj
+(\0441214\05675) Tj
 T*
 ET
 q
@@ -3356,7 +3154,7 @@ Q
 Q
 Q
 q
-1 0 0 1 56 77 cm
+1 0 0 1 56 149 cm
 Q
 Q
 q
@@ -3365,7 +3163,7 @@ W
 n
 1 0 0 1 0 0 cm
 BT
-/F1fbb70c51-a258-4dd4-ac5e-98a714fa9177 12 Tf
+/F118a8f61b-13b0-4831-aa9c-1874559e0631 12 Tf
 14.4 TL
 ET
 q
@@ -3379,7 +3177,7 @@ n
 562 712 l
 S
 BT
-/F23b3b20f3-d12a-43ce-b03c-b38ab92939a2 10 Tf
+/F2131a1fe4-555d-4607-ad67-0fcae2a1d0cb 10 Tf
 12 TL
 ET
 0 0.266667 0.486275 rg
@@ -3389,13 +3187,13 @@ BT
 T*
 ET
 BT
-/F1fbb70c51-a258-4dd4-ac5e-98a714fa9177 8 Tf
+/F118a8f61b-13b0-4831-aa9c-1874559e0631 8 Tf
 9.6 TL
 ET
 0.4 0.4 0.4 rg
 BT
 1 0 0 1 495.288 724 Tm
-(Fecha\072\04003\05712\0572026) Tj
+(Fecha\072\04004\05712\0572026) Tj
 T*
 ET
 0.933333 0.933333 0.933333 RG
@@ -3405,7 +3203,7 @@ n
 562 40 l
 S
 BT
-/F1fbb70c51-a258-4dd4-ac5e-98a714fa9177 8 Tf
+/F118a8f61b-13b0-4831-aa9c-1874559e0631 8 Tf
 9.6 TL
 ET
 0.4 0.4 0.4 rg
@@ -3465,14 +3263,14 @@ endobj
 /Font <<
 /F1 29 0 R
 /F2 37 0 R
-/F17b74cc65-7c5b-4188-b75b-07fdb5cf2ba5 <<
+/F1207d928e-4ef6-4779-8742-3a0f9cbb6f19 <<
 /BaseFont /Helvetica
 /Encoding /WinAnsiEncoding
 /Name /F1
 /Subtype /Type1
 /Type /Font
 >>
-/F21969aead-e433-43da-ba47-1fb661cfaab1 <<
+/F2683fe614-514e-4846-b5a8-03d5f3f04456 <<
 /BaseFont /Helvetica-Bold
 /Encoding /WinAnsiEncoding
 /Name /F2
@@ -3483,7 +3281,7 @@ endobj
 /XObject <<
 /FormXob.565f5aa9167e75ef23af7458965f766d 47 0 R
 >>
-/ProcSet [ /Text /PDF /ImageI /ImageC /ImageB ]
+/ProcSet [ /PDF /Text /ImageI /ImageC /ImageB ]
 >>
 /Rotate 0
 /Type /Page
@@ -3901,7 +3699,7 @@ W
 n
 1 0 0 1 0 0 cm
 BT
-/F17b74cc65-7c5b-4188-b75b-07fdb5cf2ba5 12 Tf
+/F1207d928e-4ef6-4779-8742-3a0f9cbb6f19 12 Tf
 14.4 TL
 ET
 q
@@ -3915,7 +3713,7 @@ n
 562 712 l
 S
 BT
-/F21969aead-e433-43da-ba47-1fb661cfaab1 10 Tf
+/F2683fe614-514e-4846-b5a8-03d5f3f04456 10 Tf
 12 TL
 ET
 0 0.266667 0.486275 rg
@@ -3925,13 +3723,13 @@ BT
 T*
 ET
 BT
-/F17b74cc65-7c5b-4188-b75b-07fdb5cf2ba5 8 Tf
+/F1207d928e-4ef6-4779-8742-3a0f9cbb6f19 8 Tf
 9.6 TL
 ET
 0.4 0.4 0.4 rg
 BT
 1 0 0 1 495.288 724 Tm
-(Fecha\072\04003\05712\0572026) Tj
+(Fecha\072\04004\05712\0572026) Tj
 T*
 ET
 0.933333 0.933333 0.933333 RG
@@ -3941,7 +3739,7 @@ n
 562 40 l
 S
 BT
-/F17b74cc65-7c5b-4188-b75b-07fdb5cf2ba5 8 Tf
+/F1207d928e-4ef6-4779-8742-3a0f9cbb6f19 8 Tf
 9.6 TL
 ET
 0.4 0.4 0.4 rg
@@ -4704,40 +4502,40 @@ xref
 0000006801 00000 n 
 0000100890 00000 n 
 0000101456 00000 n 
-0000107607 00000 n 
-0000107715 00000 n 
-0000107828 00000 n 
-0000201917 00000 n 
-0000202483 00000 n 
-0000208683 00000 n 
-0000208791 00000 n 
-0000208904 00000 n 
-0000302993 00000 n 
-0000303559 00000 n 
-0000314317 00000 n 
-0000314425 00000 n 
-0000314538 00000 n 
-0000408627 00000 n 
-0000409197 00000 n 
-0000443181 00000 n 
-0000443659 00000 n 
-0000443686 00000 n 
-0000443710 00000 n 
-0000443748 00000 n 
-0000520768 00000 n 
-0000520788 00000 n 
-0000521078 00000 n 
-0000521833 00000 n 
-0000522311 00000 n 
-0000522338 00000 n 
-0000522362 00000 n 
-0000522400 00000 n 
-0000616095 00000 n 
-0000616115 00000 n 
-0000616643 00000 n 
-0000617721 00000 n 
-0000617829 00000 n 
-0000617942 00000 n 
+0000107093 00000 n 
+0000107201 00000 n 
+0000107314 00000 n 
+0000201403 00000 n 
+0000201969 00000 n 
+0000208169 00000 n 
+0000208277 00000 n 
+0000208390 00000 n 
+0000302479 00000 n 
+0000303045 00000 n 
+0000312402 00000 n 
+0000312510 00000 n 
+0000312623 00000 n 
+0000406712 00000 n 
+0000407282 00000 n 
+0000441266 00000 n 
+0000441744 00000 n 
+0000441771 00000 n 
+0000441795 00000 n 
+0000441833 00000 n 
+0000518853 00000 n 
+0000518873 00000 n 
+0000519163 00000 n 
+0000519918 00000 n 
+0000520396 00000 n 
+0000520423 00000 n 
+0000520447 00000 n 
+0000520485 00000 n 
+0000614180 00000 n 
+0000614200 00000 n 
+0000614728 00000 n 
+0000615806 00000 n 
+0000615914 00000 n 
+0000616027 00000 n 
 trailer
 <<
 /Size 48
@@ -4745,5 +4543,5 @@ trailer
 /Info 2 0 R
 >>
 startxref
-712031
+710116
 %%EOF
