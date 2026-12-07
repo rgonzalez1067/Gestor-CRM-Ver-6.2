@@ -380,7 +380,19 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
       resetState();
       onSuccess?.();
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Error al aprobar');
+      // Si la conexión se cortó pero la aprobación sí quedó registrada, no mostrar error.
+      const detail = String(error.response?.data?.detail || '');
+      let approved = detail.startsWith('ALREADY_APPROVED');
+      if (!approved && !error.response) {
+        try { approved = (await api.get(`/quotes/${quoteId}`)).data?.quote_status === 'Aprobada'; } catch { /* sin conexión */ }
+      }
+      if (approved) {
+        toast.success('La cotización ya quedó aprobada correctamente');
+        resetState();
+        onSuccess?.();
+      } else {
+        toast.error(detail.replace(/^[A-Z_]+:/, '') || 'Error al aprobar');
+      }
     } finally {
       setUploading(false);
     }

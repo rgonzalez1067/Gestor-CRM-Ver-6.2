@@ -5092,3 +5092,6 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 - Ficha Técnica (implementation_pdf): Distribución Logística muestra client.sucursal en vez de "Sucursal Unica".
 - project_template_vars: {Nombre_Sucursal}/{Matriz_Sucursales} usan client_sede → client.sucursal; cajas desde project.cantidad_cajas/box_count/servicios (antes "Sin sucursales definidas").
 - Mass contacts: lee/sincroniza contact1/contact2 heredados (clients_mass._doc_contacts/_legacy_from).
+
+## Dic 2026 — Fix aprobación reintentada
+- /quotes/{id}/approve devuelve 409 ALREADY_APPROVED si ya está Aprobada (antes pedía motivo IRREGULAR). ApprovalBillingModal: ante 409 o corte de red verifica estado y, si está Aprobada, cierra con éxito.

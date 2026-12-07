@@ -662,6 +662,9 @@ async def approve_quote(
         raise HTTPException(status_code=404, detail="Cotización no encontrada")
 
     current_status = quote.get("quote_status", "Borrador")
+    if current_status == "Aprobada":
+        # Reintento (p.ej. corte de red tras una aprobación exitosa): no pedir motivo irregular.
+        raise HTTPException(status_code=409, detail="ALREADY_APPROVED:La cotización ya fue aprobada")
     is_irregular = current_status != "Enviada"
     
     if is_irregular:
