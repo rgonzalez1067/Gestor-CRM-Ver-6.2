@@ -3155,87 +3155,44 @@ async def get_suggested_contacts(project_id: str, authorization: Optional[str] =
 
     contacts = []
 
-    # Contactos del cliente
+    # Contactos del cliente: todos los niveles heredados (Sucursal, RIF, Marca, Grupo Económico)
+    # del cliente principal y de los RIF adicionales del proyecto, con su perfil de uso.
+    from services.client_hierarchy import lineage, LEVEL_LABELS
     client_id = project.get("client_id")
-    if client_id:
-        client = await db.clients.find_one({"client_id": client_id}, {"_id": 0})
-        if client:
-            client_label = project.get("client_name", client.get("fantasy_name", "Cliente"))
-            # Consolidar: Principal (globales) + sucursal seleccionada (locales)
-            client_docs = []
-            principal = client
-            if client.get("is_branch") and client.get("parent_client_id"):
-                p = await db.clients.find_one({"client_id": client["parent_client_id"]}, {"_id": 0})
-                if p:
-                    principal = p
-                    client_docs.append((p, "Principal"))
-                    client_docs.append((client, client.get("sucursal") or "Sucursal"))
-                else:
-                    client_docs.append((client, "Principal"))
-            else:
-                client_docs.append((client, "Principal"))
-
-            for cdoc, scope_label in client_docs:
-                # Email principal del cliente (si existe) — solo del Principal
-                if cdoc.get("email") and scope_label == "Principal":
+    client = await db.clients.find_one({"client_id": client_id}, {"_id": 0}) if client_id else None
+    if client:
+        client_label = project.get("client_name", client.get("fantasy_name", "Cliente"))
+        extra_ids = [r.get("client_id") for r in (project.get("rifs") or []) if r.get("client_id") and r.get("client_id") != client_id]
+        extra = await db.clients.find({"client_id": {"$in": list(dict.fromkeys(extra_ids))}}, {"_id": 0}).to_list(500) if extra_ids else []
+        seen_docs = set()
+        for cl in [client] + extra:
+            for scope, doc, level_name in await lineage(cl):
+                doc_key = (scope, doc.get("client_id") or doc.get("brand_id") or doc.get("group_id"))
+                if doc_key in seen_docs:
+                    continue
+                seen_docs.add(doc_key)
+                if scope == "principal" and doc.get("email"):
+                    contacts.append({"email": doc["email"], "label": client_label, "name": doc.get("legal_name") or client_label,
+                                     "contact_type": "Principal", "source": "client", "scope": scope,
+                                     "level_label": LEVEL_LABELS[scope], "level_name": level_name, "purposes": []})
+                for c in (doc.get("contacts") or []):
+                    if not (c.get("email") or "").strip():
+                        continue
+                    name = c.get("full_name") or f"{c.get('first_name', '')} {c.get('last_name', '')}".strip() or "Contacto"
                     contacts.append({
-                        "email": cdoc["email"],
-                        "label": client_label,
-                        "name": client_label,
-                        "contact_type": "Principal",
-                        "source": "client",
-                        "scope": scope_label,
+                        "email": c["email"].strip(), "label": f"{name} · {LEVEL_LABELS[scope]}", "name": name,
+                        "contact_type": c.get("role") or c.get("contact_type") or "Otro", "source": "client",
+                        "scope": "grupo" if scope == "grupo" else scope, "level_label": LEVEL_LABELS[scope],
+                        "level_name": level_name, "purposes": c.get("purposes") or [],
+                        **({"grupo_economico_name": level_name} if scope == "grupo" else {}),
                     })
-                # Contactos CRM (array contacts)
-                for c in cdoc.get("contacts", []):
-                    if c.get("email"):
-                        name = c.get("full_name") or f"{c.get('first_name', '')} {c.get('last_name', '')}".strip() or "Contacto"
-                        role = c.get("role") or c.get("contact_type") or "Otro"
-                        contacts.append({
-                            "email": c["email"],
-                            "label": f"{name} · {scope_label}" if scope_label != "Principal" else name,
-                            "name": name,
-                            "contact_type": role,
-                            "source": "client",
-                            "scope": scope_label,
-                            "purposes": c.get("purposes") or [],
-                        })
-                # Contactos legacy (contact1, contact2) — solo del Principal
-                if scope_label == "Principal":
+                if scope == "principal":
                     for key in ["contact1", "contact2"]:
-                        legacy = cdoc.get(key)
+                        legacy = doc.get(key)
                         if legacy and isinstance(legacy, dict) and legacy.get("email"):
-                            legacy_name = legacy.get('name', key)
-                            contacts.append({
-                                "email": legacy["email"],
-                                "label": legacy_name,
-                                "name": legacy_name,
-                                "contact_type": legacy.get("role") or "Contacto",
-                                "source": "client",
-                                "scope": scope_label,
-                            })
-
-            # Nivel 1 (herencia): contactos del Grupo Económico del Principal
-            gid = principal.get("grupo_economico_id")
-            if gid:
-                grp = await db.economic_groups.find_one(
-                    {"group_id": gid}, {"_id": 0, "name": 1, "contacts": 1}
-                )
-                if grp:
-                    for c in (grp.get("contacts") or []):
-                        if not (c.get("email") or "").strip():
-                            continue
-                        name = c.get("full_name") or "Contacto"
-                        contacts.append({
-                            "email": c["email"],
-                            "label": f"{name} · Grupo Económico",
-                            "name": name,
-                            "contact_type": c.get("role") or "Otro",
-                            "source": "client",
-                            "scope": "grupo",
-                            "grupo_economico_name": grp.get("name"),
-                            "purposes": c.get("purposes") or [],
-                        })
+                            contacts.append({"email": legacy["email"], "label": legacy.get("name", key), "name": legacy.get("name", key),
+                                             "contact_type": legacy.get("role") or "Contacto", "source": "client", "scope": scope,
+                                             "level_label": LEVEL_LABELS[scope], "level_name": level_name, "purposes": []})
 
     # Contactos de bancos del proyecto
     matrix = project.get("implementation_matrix", {})

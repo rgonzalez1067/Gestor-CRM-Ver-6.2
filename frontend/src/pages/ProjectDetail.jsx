@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { ContactLevelCell, ContactPurposeBadges, ContactPurposeFilter } from '../components/projects/ContactInheritanceParts';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Sidebar } from '../components/Sidebar';
 import api from '../utils/api';
@@ -192,6 +193,7 @@ const ProjectDetail = () => {
   const [emailFiles, setEmailFiles] = useState([]);
   const [emailSending, setEmailSending] = useState(false);
   const [suggestedContacts, setSuggestedContacts] = useState([]);
+  const [contactPurpose, setContactPurpose] = useState('all');
   const [emailTemplates, setEmailTemplates] = useState([]);
   const [attachMatrix, setAttachMatrix] = useState(false);
   const fileInputRef = useRef(null);
@@ -2253,13 +2255,15 @@ const ProjectDetail = () => {
                 {(() => {
                   const tType = notifTarget?.type;
                   const tBank = notifTarget?.bankName;
-                  const clientContacts = suggestedContacts.filter(c => c.source === 'client');
+                  const clientContacts = suggestedContacts.filter(c => c.source === 'client' && (contactPurpose === 'all' || contactMatchesPurpose(c, contactPurpose)));
                   const bankContacts = suggestedContacts.filter(c => c.source === 'bank' && (!tBank || c.bank_name === tBank));
                   const showClient = tType === 'client' || tType === 'bank_client';
                   const showBank = tType === 'bank' || tType === 'bank_client';
+                  const purposeBar = showClient && suggestedContacts.some(c => c.source === 'client')
+                    ? <ContactPurposeFilter value={contactPurpose} onChange={setContactPurpose} /> : null;
                   const hasAny = (showClient && clientContacts.length > 0) || (showBank && bankContacts.length > 0);
                   if (!hasAny) {
-                    return <p className="text-xs text-slate-400">No hay contactos registrados para este proyecto</p>;
+                    return <>{purposeBar}<p className="text-xs text-slate-400">No hay contactos registrados para este proyecto{contactPurpose !== 'all' ? ' con este uso' : ''}</p></>;
                   }
                   const toggleContact = (email) => {
                     const lower = (email || '').toLowerCase();
@@ -2280,6 +2284,8 @@ const ProjectDetail = () => {
                             <th className="px-3 py-2 text-left font-semibold">Nombre y Apellido</th>
                             <th className="px-3 py-2 text-left font-semibold">Email</th>
                             <th className="px-3 py-2 text-left font-semibold">Rol / Cargo</th>
+                            {prefix === 'client' && <th className="px-3 py-2 text-left font-semibold">Nivel</th>}
+                            {prefix === 'client' && <th className="px-3 py-2 text-left font-semibold">Uso</th>}
                             <th className="px-3 py-2 text-center font-semibold w-12">Preferido</th>
                           </tr>
                         </thead>
@@ -2311,6 +2317,8 @@ const ProjectDetail = () => {
                                 <td className="px-3 py-2.5 align-middle text-slate-500 whitespace-normal break-words">
                                   {c.contact_type || '—'}
                                 </td>
+                                {prefix === 'client' && <td className="px-3 py-2.5 align-middle"><ContactLevelCell c={c} /></td>}
+                                {prefix === 'client' && <td className="px-3 py-2.5 align-middle"><ContactPurposeBadges c={c} /></td>}
                                 <td className="px-3 py-2.5 align-middle text-center">
                                   <button
                                     type="button"
@@ -2338,6 +2346,7 @@ const ProjectDetail = () => {
                   // Layout: bank_client → grid 2 cols full-width. Otros → stacked.
                   if (tType === 'bank_client') {
                     return (
+                      <>{purposeBar}
                       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         {clientContacts.length > 0
                           ? sectionWrap('Contactos del Cliente', 'text-indigo-700', renderContactsTable(clientContacts, 'client', 'bg-indigo-50 text-indigo-700'))
@@ -2346,10 +2355,12 @@ const ProjectDetail = () => {
                           ? sectionWrap(`Contactos del Banco: ${tBank}`, 'text-blue-700', renderContactsTable(bankContacts, 'bank', 'bg-blue-50 text-blue-700'))
                           : <div><p className="text-[10px] font-semibold text-blue-700 uppercase mb-1.5">Contactos del Banco: {tBank}</p><p className="text-xs text-slate-400 p-3 bg-white rounded-md border border-slate-200">Sin contactos registrados</p></div>}
                       </div>
+                      </>
                     );
                   }
                   return (
                     <div className="space-y-3">
+                      {purposeBar}
                       {showClient && clientContacts.length > 0 && sectionWrap('Contactos del Cliente', 'text-indigo-700', renderContactsTable(clientContacts, 'client', 'bg-indigo-50 text-indigo-700'))}
                       {showBank && bankContacts.length > 0 && sectionWrap(tBank ? `Contactos del Banco: ${tBank}` : 'Contactos del Banco', 'text-blue-700', renderContactsTable(bankContacts, 'bank', 'bg-blue-50 text-blue-700'))}
                     </div>
@@ -2704,6 +2715,8 @@ const ProjectDetail = () => {
                           <th className="px-3 py-2 text-left font-semibold">Nombre y Apellido</th>
                           <th className="px-3 py-2 text-left font-semibold">Email</th>
                           <th className="px-3 py-2 text-left font-semibold">Rol / Cargo</th>
+                          <th className="px-3 py-2 text-left font-semibold">Nivel</th>
+                          <th className="px-3 py-2 text-left font-semibold">Uso</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2718,6 +2731,8 @@ const ProjectDetail = () => {
                               <td className="px-3 py-2.5 align-middle text-slate-800 font-medium whitespace-normal break-words">{c.name || c.label || '—'}</td>
                               <td className="px-3 py-2.5 align-middle text-slate-600 font-mono text-xs whitespace-normal break-all">{c.email}</td>
                               <td className="px-3 py-2.5 align-middle text-slate-500 whitespace-normal break-words">{c.contact_type || '—'}</td>
+                              <td className="px-3 py-2.5 align-middle">{c.source === 'bank' ? <span className="text-[10px] text-blue-700">Banco · {c.bank_name}</span> : <ContactLevelCell c={c} />}</td>
+                              <td className="px-3 py-2.5 align-middle">{c.source === 'bank' ? '—' : <ContactPurposeBadges c={c} />}</td>
                             </tr>
                           );
                         })}
