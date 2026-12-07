@@ -78,7 +78,8 @@ async def _access(project_id: str, user: dict):
     if me in parts:
         return project, umap, parts, True
     if user.get("role") == "admin":
-        return project, umap, parts, False
+        parts.setdefault(me, ["Administrador"])
+        return project, umap, parts, True
     raise HTTPException(status_code=403, detail="No participas en el chat de este proyecto")
 
 

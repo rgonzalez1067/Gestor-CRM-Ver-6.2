@@ -14,7 +14,7 @@ export const ProjectChatButton = ({ project, info, onOpen }) => {
   const unread = info.unread || 0;
   return (
     <Button size="sm" variant="outline" onClick={() => onOpen(project)} data-testid={`chat-btn-${project.project_id}`}
-      title={unread ? `${unread} mensaje(s) sin leer` : info.access === 'ro' ? 'Chat del proyecto (solo lectura)' : 'Chat del proyecto'}
+      title={unread ? `${unread} mensaje(s) sin leer` : 'Chat del proyecto'}
       className={`h-8 px-2 relative ${unread ? 'text-indigo-700 border-indigo-300 bg-indigo-50' : 'text-indigo-500 hover:bg-indigo-50'}`}>
       <MessageSquare size={14} />
       {unread > 0 && (
