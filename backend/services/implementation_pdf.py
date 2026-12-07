@@ -569,7 +569,7 @@ def generate_implementation_pdf(quote: dict, client: dict, contacts: list, branc
         else:
             branch_data.append([
                 Paragraph("1", styles['SmallText']),
-                Paragraph("Sucursal Unica", styles['SmallText']),
+                Paragraph(str((client.get('sucursal') or '').strip() or quote.get('store_name') or 'Sede Principal'), styles['SmallText']),
                 Paragraph(str(cantidad_cajas), styles['SmallText']),
             ])
 

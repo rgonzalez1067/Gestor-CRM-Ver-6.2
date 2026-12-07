@@ -5087,3 +5087,8 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 - Marcas y Razón Social: acción "Mantenimiento de Contactos" (MassContactsEditor.jsx; POST /marcas|clients/mass-contacts; mass-action action=contacts con ops add/update(parcial)/copy/delete por correo).
 - Razón Social: acción "Asignar solo Marca" (brand_only; grupo tomado de la marca). QA iteration_419 PASS.
 - Pendiente (menor): bitácora de cambios masivos; contactos sin correo no editables en masa; add con correo existente fusiona.
+
+## Dic 2026 — Nombre de sucursal en proyectos de sede única
+- Ficha Técnica (implementation_pdf): Distribución Logística muestra client.sucursal en vez de "Sucursal Unica".
+- project_template_vars: {Nombre_Sucursal}/{Matriz_Sucursales} usan client_sede → client.sucursal; cajas desde project.cantidad_cajas/box_count/servicios (antes "Sin sucursales definidas").
+- Mass contacts: lee/sincroniza contact1/contact2 heredados (clients_mass._doc_contacts/_legacy_from).

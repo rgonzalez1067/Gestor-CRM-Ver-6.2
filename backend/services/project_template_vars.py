@@ -857,6 +857,7 @@ async def resolve_project_template_vars(project: dict, actor_user: dict = None) 
     contacto_telefono = ""
     contacto_email = ""
 
+    client = None
     if client_id:
         client = await db.clients.find_one({"client_id": client_id}, {"_id": 0})
         if client:
@@ -898,12 +899,11 @@ async def resolve_project_template_vars(project: dict, actor_user: dict = None) 
     # If no stores, use project-level data
     if not stores:
         # Single-store project: use client_sede or just "Sede Principal"
-        nombre_sucursal = project.get("client_sede", "Sede Principal")
+        nombre_sucursal = project.get("client_sede") or (client or {}).get("sucursal") or "Sede Principal"
         # Try to get total boxes from services
-        services = project.get("services", [])
-        if services:
-            cajas = max((s.get("cantidad_cajas", 0) for s in services), default=0)
-            cantidad_cajas = str(cajas) if cajas else "—"
+        services = project.get("services", []) or []
+        cajas = project.get("cantidad_cajas") or project.get("box_count") or max((int(s.get("cantidad_cajas") or 0) for s in services), default=0)
+        cantidad_cajas = str(cajas) if cajas else "—"
 
     # === {Matriz_Sucursales} — tabla Sucursal | Cantidad de Cajas ===
     proj_rif = format_rif(project.get("client_rif", ""))
