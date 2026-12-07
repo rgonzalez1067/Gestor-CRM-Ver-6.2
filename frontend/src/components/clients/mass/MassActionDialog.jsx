@@ -9,10 +9,13 @@ import { toast } from 'sonner';
 import api from '../../../utils/api';
 import { useClientCatalogs } from '../hierarchy/useClientCatalogs';
 import { SearchableSelect } from '../hierarchy/SearchableSelect';
+import { MassContactsEditor } from './MassContactsEditor';
 
 export const MASS_ACTIONS = [
   { id: 'delete', label: 'Eliminar Clientes / Sucursales' },
   { id: 'group_brand', label: 'Asignar Grupo y Marca' },
+  { id: 'brand_only', label: 'Asignar solo Marca' },
+  { id: 'contacts', label: 'Mantenimiento de Contactos' },
   { id: 'coord_impl', label: 'Asignar Coordinador e Implementador' },
   { id: 'segment', label: 'Actualizar Segmento' },
   { id: 'ejecutivo', label: 'Reasignar Ejecutivo Propietario' },
@@ -23,6 +26,7 @@ export const MASS_ACTIONS = [
 export const BRAND_MASS_ACTIONS = [
   { id: 'delete', label: 'Eliminar Marcas vacías' },
   { id: 'group', label: 'Asignar Grupo Económico' },
+  { id: 'contacts', label: 'Mantenimiento de Contactos' },
   { id: 'ejecutivo', label: 'Reasignar Ejecutivo Propietario' },
   { id: 'segment', label: 'Actualizar Segmento' },
   { id: 'categoria', label: 'Actualizar Categoría Comercial' },
@@ -49,7 +53,7 @@ export const MassActionDialog = ({ action, clientIds, onClose, onDone, scope = '
 
   useEffect(() => {
     setP({}); setResult(null); setCount(clientIds.length);
-    if (action === 'group_brand' || action === 'group') {
+    if (action === 'group_brand' || action === 'group' || action === 'brand_only') {
       api.get('/grupos-economicos').then(r => setGroups(r.data || [])).catch(() => {});
       api.get('/marcas').then(r => setBrands(r.data || [])).catch(() => {});
     }
@@ -62,6 +66,7 @@ export const MassActionDialog = ({ action, clientIds, onClose, onDone, scope = '
   const valid = {
     delete: p.confirm === 'ELIMINAR',
     group_brand: !!(p.grupo_economico_id && p.marca_id), group: !!p.grupo_economico_id,
+    brand_only: !!p.marca_id, contacts: (p.ops || []).length > 0,
     coord_impl: (p.apply_coordinator && p.coordinator_user_id) || (p.apply_implementer && p.implementer_user_id),
     segment: !!p.segment, ejecutivo: !!p.ejecutivo_user_id, categoria: !!p.categoria_comercial,
     integrador: !!(p.integrador_id && p.aplicativo), tipo_servicio: (p.tipo_servicio || []).length > 0,
@@ -109,6 +114,16 @@ export const MassActionDialog = ({ action, clientIds, onClose, onDone, scope = '
           </Field>
           <p className="text-[11px] text-slate-500">Se aplica a los RIF (Tienda Principal). Sus sucursales heredan la Marca automáticamente.</p>
         </div>);
+      case 'brand_only': return (
+        <div className="space-y-3">
+          <Field label="Marca o Nombre Comercial *">
+            <SearchableSelect testId="mass-brand-only-select" value={p.marca_id} emptyLabel="Seleccione una marca"
+              options={az(brands.map(b => ({ id: b.brand_id, name: b.group_name ? `${b.name} · ${b.group_name}` : b.name })))}
+              onChange={o => set({ marca_id: o?.id || '' })} />
+          </Field>
+          <p className="text-[11px] text-slate-500">Para RIF sin un Grupo Económico claro. Se aplica a los RIF (Tienda Principal); si la Marca tiene grupo, el RIF lo toma de ella. Sus sucursales heredan la Marca.</p>
+        </div>);
+      case 'contacts': return <MassContactsEditor scope={scope} ids={clientIds} onOpsChange={ops => set({ ops })} />;
       case 'group': return (
         <div className="space-y-3">
           <Field label="Grupo Económico *">
@@ -164,7 +179,7 @@ export const MassActionDialog = ({ action, clientIds, onClose, onDone, scope = '
 
   return (
     <Dialog open={!!action} onOpenChange={o => !o && onClose()}>
-      <DialogContent className="max-w-lg" data-testid={`mass-dialog-${action}`}>
+      <DialogContent className={action === 'contacts' ? 'max-w-4xl' : 'max-w-lg'} data-testid={`mass-dialog-${action}`}>
         <DialogHeader><DialogTitle>{meta?.label} <span className="text-sm font-normal text-slate-500">({count} seleccionados)</span></DialogTitle></DialogHeader>
         {result ? (
           <div className="space-y-3" data-testid="mass-result">
@@ -180,7 +195,7 @@ export const MassActionDialog = ({ action, clientIds, onClose, onDone, scope = '
         ) : (
           <>
             {body()}
-            {isBrands && action !== 'delete' && action !== 'group' && (
+            {isBrands && !['delete', 'group', 'contacts'].includes(action) && (
               <p className="text-[11px] text-slate-500 mt-2" data-testid="mass-brand-inherit-note">El valor queda en la Marca. Sus RIF y sucursales lo heredan, salvo los que tengan este dato definido de forma propia.</p>
             )}
             <div className="flex justify-end gap-2 pt-3 border-t">

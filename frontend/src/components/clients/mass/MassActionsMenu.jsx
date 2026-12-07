@@ -1,9 +1,9 @@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../ui/dropdown-menu';
 import { Button } from '../../ui/button';
-import { Zap, ChevronDown, Trash2, Building2, Users, BarChart3, UserCog, Tag, Cog, Wrench } from 'lucide-react';
+import { Zap, ChevronDown, Trash2, Building2, Users, BarChart3, UserCog, Tag, Cog, Wrench, Contact, Tags } from 'lucide-react';
 import { MASS_ACTIONS } from './MassActionDialog';
 
-const ICONS = { delete: Trash2, group_brand: Building2, group: Building2, coord_impl: Users, segment: BarChart3, ejecutivo: UserCog, categoria: Tag, integrador: Cog, tipo_servicio: Wrench };
+const ICONS = { delete: Trash2, group_brand: Building2, group: Building2, coord_impl: Users, segment: BarChart3, ejecutivo: UserCog, categoria: Tag, integrador: Cog, tipo_servicio: Wrench, contacts: Contact, brand_only: Tags };
 
 export const MassActionsMenu = ({ count, onPick, actions = MASS_ACTIONS }) => (
   <DropdownMenu>

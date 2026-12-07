@@ -1,5 +1,6 @@
 """Mantenimiento Masivo de Sucursales (Función Especial clientes:mantenimiento_masivo)."""
 
+import uuid
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Header, HTTPException
@@ -103,6 +104,98 @@ async def _build_set(action: str, p: dict) -> dict:
     raise HTTPException(status_code=400, detail="Acción no soportada")
 
 
+# ── Mantenimiento masivo de Contactos (Marcas y Razón Social) ─────────────────
+CONTACT_FIELDS = ("full_name", "email", "phone", "role", "purposes")
+
+
+def _ckey(c: dict) -> str:
+    return (c.get("email") or "").strip().lower() or f"name:{(c.get('full_name') or '').strip().lower()}"
+
+
+def _contacts_summary(docs: list) -> list:
+    agg = {}
+    for d in docs:
+        for c in (d.get("contacts") or []):
+            k = _ckey(c)
+            if k in ("", "name:"):
+                continue
+            row = agg.setdefault(k, {"key": k, **{f: c.get(f) for f in CONTACT_FIELDS}, "count": 0})
+            row["purposes"] = row.get("purposes") or []
+            row["count"] += 1
+    return sorted(agg.values(), key=lambda r: ((r.get("full_name") or "").lower(), r["key"]))
+
+
+def _clean_contact(c: dict) -> dict:
+    out = {f: (c.get(f) or ([] if f == "purposes" else "")) for f in CONTACT_FIELDS}
+    out["full_name"] = out["full_name"].strip()
+    out["email"] = out["email"].strip()
+    if not out["full_name"] or not out["email"] or "@" not in out["email"]:
+        raise HTTPException(status_code=400, detail="Cada contacto requiere nombre y correo válido")
+    return out
+
+
+def _apply_contact_ops(contacts: list, ops: list) -> tuple[list, bool]:
+    """ops: [{op: delete|update|add|copy, key, contact}] — devuelve (contactos, cambió)."""
+    res = [dict(c) for c in (contacts or [])]
+    changed = False
+    for o in ops:
+        key, op = o.get("key") or "", o.get("op")
+        idx = next((i for i, c in enumerate(res) if _ckey(c) == key), None) if key else None
+        if op == "delete" and idx is not None:
+            res.pop(idx); changed = True
+        elif op in ("update", "copy", "add"):
+            data = _clean_contact(o.get("contact") or {})
+            if idx is None and op == "update":
+                continue
+            if idx is None:
+                dup = next((i for i, c in enumerate(res) if _ckey(c) == _ckey(data)), None)
+                if dup is None:
+                    res.append({"contact_id": f"cnt_{uuid.uuid4().hex[:8]}", "first_name": data["full_name"], "last_name": "", **data})
+                else:
+                    res[dup] = {**res[dup], **data}
+            else:
+                res[idx] = {**res[idx], **data, "first_name": data["full_name"]}
+            changed = True
+    return res, changed
+
+
+async def _mass_contacts(coll, id_field: str, ids: list, ops: list, label) -> dict:
+    if not ops:
+        raise HTTPException(status_code=400, detail="No hay cambios de contactos para aplicar")
+    for o in ops:
+        if o.get("op") in ("update", "copy", "add"):
+            _clean_contact(o.get("contact") or {})
+    docs = await coll.find({id_field: {"$in": ids}}, {"_id": 0}).to_list(len(ids))
+    updated, skipped = [], []
+    now = datetime.now(UTC).isoformat()
+    for d in docs:
+        new, changed = _apply_contact_ops(d.get("contacts"), ops)
+        if not changed:
+            skipped.append({"client_id": d[id_field], "label": label(d), "reasons": ["Sin cambios"]})
+            continue
+        await coll.update_one({id_field: d[id_field]}, {"$set": {"contacts": new, "updated_at": now}})
+        updated.append(d[id_field])
+    return {"action": "contacts", "processed": len(updated), "skipped": skipped}
+
+
+class MassContactsQuery(BaseModel):
+    ids: list[str]
+
+
+@router.post("/clients/mass-contacts")
+async def clients_mass_contacts(req: MassContactsQuery, authorization: str | None = Header(None)):
+    await _require_mass(authorization)
+    docs = await db.clients.find({"client_id": {"$in": req.ids[:MAX_BATCH]}}, {"_id": 0, "contacts": 1}).to_list(MAX_BATCH)
+    return {"total": len(docs), "contacts": _contacts_summary(docs)}
+
+
+@router.post("/marcas/mass-contacts")
+async def brands_mass_contacts(req: MassContactsQuery, authorization: str | None = Header(None)):
+    await _require_mass(authorization, BRAND_MASS_PERMISSION)
+    docs = await db.brands.find({"brand_id": {"$in": req.ids[:MAX_BATCH]}}, {"_id": 0, "contacts": 1}).to_list(MAX_BATCH)
+    return {"total": len(docs), "contacts": _contacts_summary(docs)}
+
+
 @router.post("/clients/mass-action")
 async def clients_mass_action(req: MassActionRequest, authorization: str | None = Header(None)):
     await _require_mass(authorization)
@@ -128,9 +221,15 @@ async def clients_mass_action(req: MassActionRequest, authorization: str | None 
             updated.append(c["client_id"])
         return {"action": "delete", "processed": len(updated), "skipped": skipped}
 
-    if req.action == "group_brand":
+    if req.action == "contacts":
+        return await _mass_contacts(db.clients, "client_id", ids, req.payload.get("ops") or [], label)
+
+    if req.action in ("group_brand", "brand_only"):
         brand = await db.brands.find_one({"brand_id": req.payload.get("marca_id")}, {"_id": 0})
-        if not brand or not req.payload.get("grupo_economico_id") or brand.get("group_id") != req.payload["grupo_economico_id"]:
+        if req.action == "brand_only":
+            if not brand:
+                raise HTTPException(status_code=400, detail="Seleccione una Marca válida")
+        elif not brand or not req.payload.get("grupo_economico_id") or brand.get("group_id") != req.payload["grupo_economico_id"]:
             raise HTTPException(status_code=400, detail="Seleccione un Grupo Económico y una Marca de ese grupo")
         for c in docs:
             if c.get("is_branch"):
@@ -197,6 +296,9 @@ async def brands_mass_action(req: BrandMassActionRequest, authorization: str | N
             await db.brands.delete_one({"brand_id": b["brand_id"]})
             updated.append(b["brand_id"])
         return {"action": "delete", "processed": len(updated), "skipped": skipped}
+
+    if req.action == "contacts":
+        return await _mass_contacts(db.brands, "brand_id", [b["brand_id"] for b in brands], req.payload.get("ops") or [], lambda b: b.get("name", ""))
 
     if req.action == "group":
         gid = req.payload.get("grupo_economico_id")
