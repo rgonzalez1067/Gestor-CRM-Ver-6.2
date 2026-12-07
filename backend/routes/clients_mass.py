@@ -112,10 +112,30 @@ def _ckey(c: dict) -> str:
     return (c.get("email") or "").strip().lower() or f"name:{(c.get('full_name') or '').strip().lower()}"
 
 
+def _doc_contacts(d: dict) -> list:
+    """Contactos de la ficha; si el arreglo está vacío usa los heredados contact1/contact2 (igual que la ficha)."""
+    if d.get("contacts"):
+        return d["contacts"]
+    out = []
+    for key, role in (("contact1", "Administrativo"), ("contact2", "Financiero")):
+        lg = d.get(key)
+        if isinstance(lg, dict) and lg.get("name") and lg["name"] != "N/A":
+            out.append({"contact_id": f"cnt_{uuid.uuid4().hex[:8]}", "full_name": lg["name"], "first_name": lg["name"], "last_name": "",
+                        "phone": lg.get("phone") or "", "email": (lg.get("email") or "").strip(), "role": role, "purposes": []})
+    return out
+
+
+def _legacy_from(contacts: list) -> dict:
+    def one(c):
+        return {"name": c.get("full_name") or "N/A", "phone": c.get("phone") or "N/A", "email": c.get("email") or "na@na.com"}
+    na = {"name": "N/A", "phone": "N/A", "email": "na@na.com"}
+    return {"contact1": one(contacts[0]) if contacts else na, "contact2": one(contacts[1]) if len(contacts) > 1 else None}
+
+
 def _contacts_summary(docs: list) -> list:
     agg = {}
     for d in docs:
-        for c in (d.get("contacts") or []):
+        for c in _doc_contacts(d):
             k = _ckey(c)
             if k in ("", "name:"):
                 continue
@@ -186,11 +206,12 @@ async def _mass_contacts(coll, id_field: str, ids: list, ops: list, label) -> di
     updated, skipped = [], []
     now = datetime.now(UTC).isoformat()
     for d in docs:
-        new, changed = _apply_contact_ops(d.get("contacts"), ops)
+        new, changed = _apply_contact_ops(_doc_contacts(d), ops)
         if not changed:
             skipped.append({"client_id": d[id_field], "label": label(d), "reasons": ["Sin cambios"]})
             continue
-        await coll.update_one({id_field: d[id_field]}, {"$set": {"contacts": new, "updated_at": now}})
+        extra = _legacy_from(new) if id_field == "client_id" else {}
+        await coll.update_one({id_field: d[id_field]}, {"$set": {"contacts": new, "updated_at": now, **extra}})
         updated.append(d[id_field])
     return {"action": "contacts", "processed": len(updated), "skipped": skipped}
 
@@ -202,7 +223,7 @@ class MassContactsQuery(BaseModel):
 @router.post("/clients/mass-contacts")
 async def clients_mass_contacts(req: MassContactsQuery, authorization: str | None = Header(None)):
     await _require_mass(authorization)
-    docs = await db.clients.find({"client_id": {"$in": req.ids[:MAX_BATCH]}}, {"_id": 0, "contacts": 1}).to_list(MAX_BATCH)
+    docs = await db.clients.find({"client_id": {"$in": req.ids[:MAX_BATCH]}}, {"_id": 0, "contacts": 1, "contact1": 1, "contact2": 1}).to_list(MAX_BATCH)
     return {"total": len(docs), "contacts": _contacts_summary(docs)}
 
 
