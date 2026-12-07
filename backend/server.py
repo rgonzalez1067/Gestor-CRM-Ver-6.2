@@ -506,6 +506,8 @@ async def create_indexes():
             await ensure_multiproject_indexes()
             from routes.data_migration import recover_operator_after_interrupted_restore
             await recover_operator_after_interrupted_restore()
+            from routes.quote_transitions import fix_single_store_sede_names
+            await fix_single_store_sede_names()
         except Exception as e:
             logging.error(f"[startup] harmonize_roadmap_matrix: {e}")
         try:

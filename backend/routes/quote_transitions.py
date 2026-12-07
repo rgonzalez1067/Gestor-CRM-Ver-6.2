@@ -364,6 +364,11 @@ async def _create_project_from_quote(
                                   "box_count": s.get("boxes", 0) if desglose else 0,
                                   "implementation_matrix": copy.deepcopy(implementation_matrix), "status": "Pendiente", "notes": []}
                                  for s in scope_tree[0].get("stores") or []]
+        _all_stores = [st for r in scope_tree for st in (r.get("stores") or [])]
+        if project["project_type"] == "single" and len(_all_stores) == 1 and not _all_stores[0].get("is_principal") \
+                and (_all_stores[0].get("name") or "").strip():
+            # Monotienda sobre una sucursal hija: usar el nombre real de la sucursal, no el del registro madre.
+            project["client_sede"] = _all_stores[0]["name"].strip()
         project["notes"].append({
             "note_id": f"pn_{uuid.uuid4().hex[:8]}",
             "text": f"Proyecto tipificado como {tipologia}: {len(scope_tree)} RIF(s), "
@@ -550,3 +555,17 @@ async def _create_project_from_quote(
     #   - `notify_project_assigned` (auto-asignación desde la ficha del cliente).
     #   - `_engine_or_legacy("send_to_implementation", ...)` en quote_actions.py
     #     (motor dinámico con destinatarios y plantillas configurables por admin).
+
+
+async def fix_single_store_sede_names() -> int:
+    """Idempotente: proyectos monotienda sobre una sucursal hija que quedaron con el nombre del registro madre."""
+    n = 0
+    async for p in db.projects.find({"project_type": "single", "scope_tree": {"$size": 1}},
+                                    {"_id": 0, "project_id": 1, "client_sede": 1, "scope_tree": 1}):
+        stores = p["scope_tree"][0].get("stores") or []
+        if len(stores) == 1 and not stores[0].get("is_principal"):
+            name = (stores[0].get("name") or "").strip()
+            if name and name != p.get("client_sede"):
+                await db.projects.update_one({"project_id": p["project_id"]}, {"$set": {"client_sede": name}})
+                n += 1
+    return n
