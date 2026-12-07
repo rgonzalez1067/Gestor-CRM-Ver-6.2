@@ -1717,6 +1717,10 @@ async def send_quote_to_implementation(quote_id: str, body: Optional[SendToImple
     
     quote = await db.quotes.find_one({"quote_id": quote_id}, {"_id": 0})
     if not quote:
+        # Reintento tras un envío exitoso (la cotización ya se convirtió en proyecto).
+        _prj = await db.projects.find_one({"quote_id": quote_id}, {"_id": 0, "project_number": 1})
+        if _prj:
+            raise HTTPException(status_code=409, detail=f"ALREADY_IN_IMPLEMENTATION:La cotización ya fue enviada a Implementación como proyecto {_prj.get('project_number', '')}")
         raise HTTPException(status_code=404, detail="Cotización no encontrada")
     
     if is_mpos_license(quote) and quote.get("sent_to_implementation_at"):

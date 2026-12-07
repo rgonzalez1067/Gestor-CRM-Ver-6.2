@@ -3252,7 +3252,10 @@ export const Quotes = () => {
       fetchData();
     } catch (error) {
       console.error('Error sending to implementation:', error);
-      toast.error(error.response?.data?.detail || 'Error al enviar a implementación');
+      const detail = String(error.response?.data?.detail || '');
+      if (detail.startsWith('ALREADY_IN_IMPLEMENTATION')) toast.success(detail.replace(/^[A-Z_]+:/, ''));
+      else toast.error(detail.replace(/^[A-Z_]+:/, '') || 'Error al enviar a implementación');
+      fetchData();
     } finally {
       setActionLoading(null);
     }
