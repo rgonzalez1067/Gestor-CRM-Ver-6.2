@@ -5077,3 +5077,8 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 ## Dic 2026 — Fixes cotizador
 - Eliminar Medio de Pago/ítem de Setup elimina (o descuenta un banco de) su recurrente vinculado por catálogo (linked_recurring_service_id), también en cotizaciones modificadas (Quotes.jsx dropLinkedRecurrents).
 - Modificación de Cotizaciones de Equipos: muestra descuento original y permite editar/agregar descuento (EditEquipRepairDialog + quotes/EquipmentDiscountField.jsx); backend QuoteUpdate/Quote con discount_*; PDF regenerado incluye descuento. QA iteration_417 PASS.
+
+## Dic 2026 — Contactos heredados en notificaciones de Proyectos
+- GET /projects/{id}/suggested-contacts usa client_hierarchy.lineage: Sucursal, RIF, Marca, Grupo Económico (+ RIF adicionales del proyecto) con level_label/level_name/purposes.
+- ProjectDetail: columnas Nivel y Uso, filtro por uso (ContactInheritanceParts.jsx); eliminado prefiltro 'implementacion'; "Seleccionar todos" respeta el filtro. QA iteration_418.
+- Chat de proyectos: administradores pueden escribir en cualquier chat (project_chat._access).

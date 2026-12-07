@@ -528,13 +528,9 @@ const ProjectDetail = () => {
   const fetchSuggestedContacts = async () => {
     try {
       const res = await api.get(`/projects/${projectId}/suggested-contacts`);
-      // Filtro por propósito 'implementacion': solo aplica a contactos del cliente.
-      // Los de banco y los no perfilados (legacy) siempre se muestran.
-      const filtered = (res.data || []).filter(c =>
-        c.source !== 'client' || contactMatchesPurpose(c, 'implementacion')
-      );
-      setSuggestedContacts(filtered);
-      return filtered;
+      const all = res.data || [];
+      setSuggestedContacts(all);
+      return all;
     } catch (err) {
       console.error('Error cargando contactos:', err);
       toast.error('Error al cargar los contactos del proyecto');
@@ -656,6 +652,7 @@ const ProjectDetail = () => {
       setNotifBody('');
       setProjectMatrixHtml('');
     }
+    setContactPurpose('all');
     setNotifDialogOpen(true);
   };
 
@@ -2222,10 +2219,11 @@ const ProjectDetail = () => {
                   {(() => {
                     const tType = notifTarget?.type;
                     const tBank = notifTarget?.bankName;
+                    const okClient = (c) => c.source === 'client' && (contactPurpose === 'all' || contactMatchesPurpose(c, contactPurpose));
                     const filtered = suggestedContacts.filter(c => {
-                      if (tType === 'client') return c.source === 'client';
+                      if (tType === 'client') return okClient(c);
                       if (tType === 'bank') return c.source === 'bank' && (!tBank || c.bank_name === tBank);
-                      if (tType === 'bank_client') return c.source === 'client' || (c.source === 'bank' && (!tBank || c.bank_name === tBank));
+                      if (tType === 'bank_client') return okClient(c) || (c.source === 'bank' && (!tBank || c.bank_name === tBank));
                       return true;
                     });
                     if (filtered.length === 0) return null;

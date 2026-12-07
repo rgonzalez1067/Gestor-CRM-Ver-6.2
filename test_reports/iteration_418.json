@@ -1,0 +1,31 @@
+{
+  "summary": "Tested hierarchical client contacts in Project notifications. Backend: 7/7 pass. GET /api/projects/prj_4775b7fc1958/suggested-contacts returns PEDRO ESCALONA (RIF / Razón Social, purposes []) and TEST Marca test.marca@example.com (Marca, HATO SUPER FRIGORIFICO TOCUYO, ['facturacion']), plus 2 BNC bank contacts with no level fields. It returns 401 without auth and 404 for an unknown project. UI: the Nivel and Uso columns, the purpose filter bar, checkbox selection and the bank tables all work. One key requirement FAILS: TEST Marca never shows in the UI, not under 'Todos', not under 'Facturación' and not in the Otras Notificaciones table. The cause is a front-end pre-filter in fetchSuggestedContacts. With a mocked API response the filter logic itself is correct.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ProjectDetail.fetchSuggestedContacts (lines 528-537)", "issue": "Client contacts are filtered by contactMatchesPurpose(c,'implementacion') before they are stored in suggestedContacts. Contacts that are profiled only for Facturación, Taller or Imple y Equipos (e.g. TEST Marca ['facturacion']) are dropped. Because of this the new filter bar is mostly useless: 'Facturación' can never show them and 'Implementación' gives the same result as 'Todos'. The same dropped contacts are also missing from the adhoc-contacts-table. This breaks the requirement that 'Facturación' shows TEST Marca. Fix: remove the pre-filter (or keep it only where it is really needed) and let ContactPurposeFilter do the filtering.", "selector": "[data-testid='contacts-table-client'], [data-testid='adhoc-contacts-table']", "priority": "HIGH"},
+      {"component": "Notif dialog 'Seleccionar todos' (toggle-all-contacts-btn, ~line 2225)", "issue": "Select-all ignores the active purpose filter. With 'Taller' active it added contacts hidden by the filter (verified with mocked data: test.a and test.b were added while hidden). It should use the same contactMatchesPurpose filter for client rows.", "selector": "[data-testid='toggle-all-contacts-btn']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Notif dialog", "issues": ["contactPurpose state is not reset when the dialog is reopened (Facturación stayed active after reopening). Consider resetting it to 'all' in openNotifDialog.", "Adhoc dialog has Nivel and Uso columns but no purpose filter. This is acceptable per the spec, just noting it."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter418_suggested_contacts_hierarchy.py", "/app/test_reports/pytest/pytest_iter418.xml"],
+  "action_items": [
+    "HIGH: In ProjectDetail.jsx fetchSuggestedContacts, remove the 'implementacion' pre-filter on client contacts so that all inherited contacts reach the table and the purpose filter works (TEST Marca must appear under Todos and Facturación).",
+    "MEDIUM: Make 'Seleccionar todos' respect contactPurpose for client contacts.",
+    "LOW: Reset contactPurpose to 'all' when the notification dialog opens."
+  ],
+  "critical_code_review_comments": [
+    "Backend get_suggested_contacts: dedup by (email, source, bank_name) keeps the first occurrence. If the same email exists at RIF and Marca, only the lower level is shown, so the purposes of the other level are lost. This is acceptable but should be documented.",
+    "ProjectDetail.jsx is 3115 lines and should be split into smaller modules (contacts table and dialogs)."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter418_suggested_contacts_hierarchy.py"],
+  "success_rate": {"backend": "100%", "frontend": "70%"},
+  "test_credentials": "qa.integradores@megasoft.com.ve does NOT exist in the users collection of test_database. rgonzalez has must_change_password=True, so it was not used and its password was not changed. A temporary TEST admin (test_iter418_admin@example.com) was created via config.hash_password and deleted after testing, together with its 6 user_sessions. Please update /app/memory/test_credentials.md.",
+  "seed_data_creation": "Only a temporary TEST admin user, now deleted. No client or project data was modified. The UI filter checks used Playwright route mocking only.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Project prj_4775b7fc1958. The API correctly returns TEST Marca (Marca, facturacion). Open the dialogs with notif-avance-project-btn (client) or notif-bank-client-btn (client + bank); notifications-btn is not rendered for this project. Adhoc: adhoc-email-btn. After the fix, verify that TEST Marca appears under Todos and Facturación and is hidden under Taller. No emails were sent."
+}
