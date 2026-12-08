@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend test of the Sponsor Client (Patrocinada por Cliente) list on /direct-projects (note: the route is /direct-projects, not /projects/direct), logged in as qa.integradores (admin), quote type VPOS. GRUPO 'Grupo Beijing' showed all 15 RIF (matches the DB, including RIFs not picked for stores). Search appears (>6) and filters ('ORIENTE' gives 1). Picking a row shows 'Patrocinador: BEIJING ORIENTE, C.A'. MARCA 'Restaurant Beijing' showed 12 RIF with no ANNKARA RIF; adding ANNKARA gave 14 and kept the selection; removing Restaurant Beijing gave 2 and cleared the selection, which brought back the error 'Patrocinada por Cliente: selecciona el Cliente Patrocinante' and disabled the submit button. RIF level with one RIF auto-selected it; with 2 RIF the manual choice works. Switching to Banco/Ente hid the client list, showed dp-sponsor-bank and changed the error to the bank one; switching back to Cliente auto-selected the single candidate. Changing the group (Beijing to Canaima) cleared the selection. Backend checked by code review only (no project created, because creation sends emails): payload spreads form so sponsor_client_id is sent; the backend looks up the client and sets sponsor_client_name = legal_name; patrocinador_nombre = sponsor_client_name; sponsor_client_id is stored in the synthetic quote and the project. Found 2 minor issues.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/direct-projects (routes/direct_projects.py ~L344-353)", "issue": "With patrocinador_tipo=CLIENTE the backend does not require sponsor_client_id (only the frontend does) and does not check that the sponsor client is inside scope_tree/group/brand. patrocinador_nombre silently falls back to client.legal_name."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SponsorBlock auto-select (DirectParamsCard.jsx L69-74)", "issue": "Repro at RIF level: check RIF A and RIF B, pick B as sponsor, then uncheck B. One candidate (A) is left but nothing is selected. The effect clears the selection, but its deps (tipo + candidate ids) do not change after the clear, so the single-candidate auto-select never runs. The user has to click the only row. Fix: in the clear branch, if candidates.length===1 set that candidate, otherwise clear.", "selector": "[data-testid=dp-sponsor-client-selected]", "priority": "LOW"},
+      {"component": "sponsorCandidates GRUPO filter", "issue": "The GRUPO list matches only on client.grupo_economico_id. A RIF whose brand belongs to the group but whose grupo_economico_id is empty is left out. Example: Grupo Canaima, cli_71efd011254d 'BB VLC 2022, C.A.' (marca mrc_7b2f71f980e1, grupo_economico_id=None). The list shows 12 instead of 13. Suggest also including RIFs whose marca_id is one of the group's brands (brands carry group_id).", "selector": "[data-testid=dp-sponsor-client-list]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "LOW: In SponsorBlock, after clearing an out-of-branch sponsor, auto-select when exactly one candidate remains",
+    "LOW: Include RIFs whose brand belongs to the selected group (brands.group_id) in the GRUPO sponsor candidates, or fix the data with the missing grupo_economico_id",
+    "Optional: backend validation that sponsor_client_id is present and inside the scope when patrocinador_tipo=CLIENTE"
+  ],
+  "critical_code_review_comments": [
+    "The frontend /clients load is capped at to_list(2000) in the backend. There are currently 1249 clients, so candidates are complete, but the list will be truncated silently once the cap is passed.",
+    "Submit button is disabled while there are errors, so the validation message shows in dp-errors rather than on a click attempt (as designed)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested live (code review only)", "frontend": "95% (all requested flows pass; 2 minor edge issues)"},
+  "seed_data_creation": "None. No projects created.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The route is /direct-projects. Test IDs: scope-level-GRUPO/MARCA/RIF, scope-groups-search/-item-{grp}, scope-brands-search/-item-{mrc}, scope-rifs-search/-check-{cli}, dp-sponsor-type-cliente/banco, dp-sponsor-client-list/-search/-{cli}/-selected/-empty, dp-sponsor-bank, dp-errors, dp-submit-btn. Data: Grupo Beijing grp_af65e1a94448 (15 RIF; brands Restaurant Beijing mrc_31c33f7f5cb5 = 12, ANNKARA mrc_92ddf3987f91 = 2, La Gringa = 1). Grupo Canaima grp_6ff67293f2fd has a RIF with no grupo_economico_id."
+}

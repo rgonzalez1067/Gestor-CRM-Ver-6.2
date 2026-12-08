@@ -22,7 +22,12 @@ const sponsorCandidates = (form, clients, isScope) => {
   const rifs = (clients || []).filter(c => !c.is_branch && c.rif);
   if (!isScope) return rifs.filter(c => c.client_id === form.client_id);
   const treeIds = new Set((form.scope_tree || []).map(r => r.client_id));
-  if (form.nivel_cotizacion === 'GRUPO' && form.grupo_economico_id) return rifs.filter(c => c.grupo_economico_id === form.grupo_economico_id || treeIds.has(c.client_id));
+  if (form.nivel_cotizacion === 'GRUPO' && form.grupo_economico_id) {
+    // Incluye RIF sin grupo propio cuya Marca pertenece al grupo.
+    const inGroup = rifs.filter(c => c.grupo_economico_id === form.grupo_economico_id);
+    const brands = new Set([...inGroup, ...(form.scope_tree || [])].map(c => c.marca_id).filter(Boolean));
+    return rifs.filter(c => c.grupo_economico_id === form.grupo_economico_id || treeIds.has(c.client_id) || (!c.grupo_economico_id && brands.has(c.marca_id)));
+  }
   if (form.nivel_cotizacion === 'MARCA' && (form.scope_brand_ids || []).length) {
     const b = new Set(form.scope_brand_ids);
     return rifs.filter(c => b.has(c.marca_id) || treeIds.has(c.client_id));
@@ -69,8 +74,9 @@ const SponsorBlock = ({ form, set, bankSelect, candidates }) => {
   useEffect(() => {
     if (form.patrocinador_tipo !== 'CLIENTE') return;
     const ids = candidates.map(c => c.client_id);
-    if (form.sponsor_client_id && !ids.includes(form.sponsor_client_id)) set({ sponsor_client_id: '', sponsor_client_name: '' });
-    else if (!form.sponsor_client_id && candidates.length === 1) set({ sponsor_client_id: candidates[0].client_id, sponsor_client_name: candidates[0].legal_name || '' });
+    const one = candidates.length === 1 ? { sponsor_client_id: candidates[0].client_id, sponsor_client_name: candidates[0].legal_name || '' } : null;
+    if (form.sponsor_client_id && !ids.includes(form.sponsor_client_id)) set(one || { sponsor_client_id: '', sponsor_client_name: '' });
+    else if (!form.sponsor_client_id && one) set(one);
   }, [form.patrocinador_tipo, candidates.map(c => c.client_id).join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="rounded-md border border-slate-200 bg-slate-50/50 p-3 space-y-2" data-testid="dp-sponsor-type-block">
