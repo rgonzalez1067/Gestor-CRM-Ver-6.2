@@ -83,6 +83,10 @@ def _cert_delta_ids(intg: dict, baseline_doc: dict = None) -> list:
     certs = intg.get("certifications") or {}
     # Unión: línea base del registro certificado (Ampliación) + la propia (p.ej. productos R → C no recertificados).
     base = set((baseline_doc or intg).get("cert_baseline") or []) | set(intg.get("cert_baseline") or [])
+    if baseline_doc and baseline_doc is not intg:
+        # Ampliación: lo que ya estaba Certificado (C) en el registro base no se vuelve a certificar
+        # (cubre registros antiguos sin línea base).
+        base |= {pid for pid, v in (baseline_doc.get("certifications") or {}).items() if str(v).strip().upper() == "C"}
     st = lambda pid: str(certs.get(pid, "")).strip().upper()
     # Solo productos activos del catálogo (los inactivos no se muestran en la Matriz ni se certifican).
     return [pid for pid in INTEGRATOR_PRODUCT_IDS if st(pid) in ("S", "R") or (st(pid) == "C" and pid not in base)]
@@ -898,7 +902,7 @@ async def close_integrator_project(
     if scope == "expansion":
         _base_doc = await db.integrators.find_one({
             "name": existing.get("name"), "integration_type": existing.get("integration_type"),
-            "integrator_status": "Certificado", "integrator_id": {"$ne": integrator_id}}, {"_id": 0, "cert_baseline": 1}) or existing
+            "integrator_status": "Certificado", "integrator_id": {"$ne": integrator_id}}, {"_id": 0, "cert_baseline": 1, "certifications": 1}) or existing
     _delta_ids = _cert_delta_ids(existing, _base_doc)
     if not _delta_ids and any(str(v).strip().upper() == "C" for v in (existing.get("certifications") or {}).values()):
         raise HTTPException(status_code=400, detail="No hay productos nuevos marcados como Certificados (C) desde la última emisión: no se puede emitir un certificado sin productos nuevos.")
@@ -1128,7 +1132,7 @@ async def preview_integration_certificate(
     if existing.get("project_scope") == "expansion":
         _base_doc = await db.integrators.find_one({
             "name": existing.get("name"), "integration_type": existing.get("integration_type"),
-            "integrator_status": "Certificado", "integrator_id": {"$ne": integrator_id}}, {"_id": 0, "cert_baseline": 1}) or existing
+            "integrator_status": "Certificado", "integrator_id": {"$ne": integrator_id}}, {"_id": 0, "cert_baseline": 1, "certifications": 1}) or existing
     existing["_delta_ids"] = _cert_delta_ids(existing, _base_doc)
     productos_str = _certified_products_string(existing)
     _impl_tpl_bytes = await _resolve_implementer_cert_template(existing)
@@ -1217,6 +1221,7 @@ async def reissue_integrator_certificate(
     integrator_id: str,
     componente: Optional[str] = Form(None),
     version_componente: Optional[str] = Form(None),
+    justificacion: Optional[str] = Form(None),
     authorization: Optional[str] = Header(None),
 ):
     """Re-emite el Certificado con la Matriz vigente; los anteriores quedan en el histórico como 'reemplazado'."""
@@ -1231,6 +1236,9 @@ async def reissue_integrator_certificate(
     version_componente = (version_componente or existing.get("cert_version") or "").strip()
     if not componente or not version_componente:
         raise HTTPException(status_code=400, detail="Componente y Versión del Componente son obligatorios")
+    justificacion = (justificacion or "").strip()
+    if len(justificacion) < 10:
+        raise HTTPException(status_code=400, detail="La justificación de la re-emisión es obligatoria (mínimo 10 caracteres)")
     await _refresh_products()
     delta_ids = _cert_delta_ids(existing)
     meta_changed = bool(existing.get("cert_outdated")) or (
@@ -1238,9 +1246,13 @@ async def reissue_integrator_certificate(
     if not delta_ids and not meta_changed:
         raise HTTPException(status_code=400, detail="No hay cambios para re-emitir: ni productos nuevos (C) en la Matriz, ni cambios en el Nombre del Aplicativo, la Empresa o el Componente/Versión.")
     if not delta_ids:
-        # Re-emisión por datos clave: el certificado recoge todos los productos ya certificados.
+        # Re-emisión por datos clave: mismos productos del último certificado emitido (no todo lo que está en C).
         _certs = existing.get("certifications") or {}
-        delta_ids = [pid for pid in INTEGRATOR_PRODUCT_IDS if str(_certs.get(pid, "")).strip().upper() == "C"]
+        _last = await db.integrator_certificates.find_one({"integrator_id": integrator_id, "products_included_ids.0": {"$exists": True}},
+                                                          {"_id": 0, "products_included_ids": 1}, sort=[("created_at", -1)])
+        delta_ids = [pid for pid in ((_last or {}).get("products_included_ids") or []) if str(_certs.get(pid, "")).strip().upper() == "C"]
+        if not delta_ids:
+            delta_ids = [pid for pid in INTEGRATOR_PRODUCT_IDS if str(_certs.get(pid, "")).strip().upper() == "C"]
         if not delta_ids:
             raise HTTPException(status_code=400, detail="El aplicativo no tiene productos certificados (C) para re-emitir el certificado.")
     existing["_delta_ids"] = delta_ids
@@ -1270,8 +1282,21 @@ async def reissue_integrator_certificate(
         "$set": {"cert_component": componente, "cert_version": version_componente, "cert_products": productos_str,
                  "cert_reissued_at": now_iso, "cert_reissued_by": current_user.get("email"), "cert_outdated": False},
         "$unset": {"cert_outdated_at": "", "cert_outdated_reason": "", "cert_outdated_by": ""}})
+    _actor = current_user.get("email", "")
+    _actor_name = f"{current_user.get('first_name', '')} {current_user.get('last_name', '')}".strip() or _actor
+    _now = datetime.now(timezone.utc)
+    await db.bitacora.insert_one({
+        "entry_id": f"bit_{uuid.uuid4().hex[:8]}", "integrator_id": integrator_id,
+        "action": "certificate_reissued", "entry_type": "certificado",
+        "description": f"RE-EMISIÓN DE CERTIFICADO ({componente} {version_componente}). Productos: {productos_str or '—'}. Justificación: {justificacion}",
+        "justification": justificacion, "certificate_id": cert_id,
+        "contact_name": _actor_name, "executed_by": _actor, "executed_by_name": _actor_name,
+        "date": _now.strftime("%Y-%m-%d"), "commitment": None, "commitment_deadline": None,
+        "commitment_completed": False, "created_at": _now.isoformat(),
+    })
     from services.integrator_locks import audit_trail
     await audit_trail("CERTIFICADO_REEMITIDO", integrator_id, current_user, {
+        "justificacion": justificacion,
         "certificate_id": cert_id, "componente": componente, "version": version_componente,
         "app_name": existing.get("app_name"), "empresa": existing.get("name"), "productos": productos_str,
         "motivo": existing.get("cert_outdated_reason") or ("Productos nuevos" if _cert_delta_ids(existing) else "Cambio de Componente/Versión")})

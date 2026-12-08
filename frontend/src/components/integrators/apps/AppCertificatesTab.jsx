@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
+import { Textarea } from '../../ui/textarea';
 import { Download, RefreshCw, Ban, CheckCircle2, AlertTriangle, Upload, Eye, FolderOpen } from 'lucide-react';
 import { CertExpedienteDialog } from './CertExpedienteDialog';
 import { CertificateViewer } from './CertificateViewer';
@@ -16,14 +17,16 @@ const STATUS_LABEL = { vigente: 'Vigente', desactualizado: 'Desactualizado', ree
 const ReissueForm = ({ app, onDone, onCancel }) => {
   const [comp, setComp] = useState(app.cert_component || '');
   const [ver, setVer] = useState(app.cert_version || '');
+  const [just, setJust] = useState('');
   const [busy, setBusy] = useState(false);
   const submit = async () => {
     if (!comp.trim() || !ver.trim()) { toast.error('Componente y Versión son obligatorios'); return; }
+    if (just.trim().length < 10) { toast.error('La justificación es obligatoria (mínimo 10 caracteres)'); return; }
     setBusy(true);
     try {
-      const fd = new FormData(); fd.append('componente', comp.trim()); fd.append('version_componente', ver.trim());
+      const fd = new FormData(); fd.append('componente', comp.trim()); fd.append('version_componente', ver.trim()); fd.append('justificacion', just.trim());
       await api.post(`/integrators/${app.integrator_id}/certificates/reissue`, fd);
-      toast.success('Certificado re-emitido con la matriz vigente'); onDone();
+      toast.success('Certificado re-emitido; la justificación quedó en la Bitácora'); onDone();
     } catch (e) { toast.error(e.response?.data?.detail || 'Error al re-emitir el certificado'); }
     finally { setBusy(false); }
   };
@@ -31,9 +34,12 @@ const ReissueForm = ({ app, onDone, onCancel }) => {
     <div className="rounded-md border border-blue-200 bg-blue-50/60 p-3 grid grid-cols-5 gap-2 items-end" data-testid="reissue-form">
       <div className="col-span-2"><p className="text-[11px] text-slate-500 mb-1">Componente</p><Input className="h-8 text-sm bg-white" value={comp} onChange={(e) => setComp(e.target.value)} data-testid="reissue-component" /></div>
       <div className="col-span-1"><p className="text-[11px] text-slate-500 mb-1">Versión</p><Input className="h-8 text-sm bg-white" value={ver} onChange={(e) => setVer(e.target.value)} data-testid="reissue-version" /></div>
-      <div className="col-span-2 flex gap-1 justify-end">
+      <div className="col-span-5"><p className="text-[11px] text-slate-500 mb-1">Justificación de la re-emisión <span className="text-red-500">*</span> <span className="text-slate-400">(se registra en la Bitácora)</span></p>
+        <Textarea rows={2} className="text-sm bg-white" value={just} onChange={(e) => setJust(e.target.value)} placeholder="Motivo de la re-emisión (mínimo 10 caracteres)" data-testid="reissue-justification" />
+      </div>
+      <div className="col-span-5 flex gap-1 justify-end">
         <Button size="sm" variant="ghost" onClick={onCancel}>Cancelar</Button>
-        <Button size="sm" disabled={busy} onClick={submit} data-testid="reissue-confirm-btn">{busy ? 'Generando...' : 'Emitir certificado'}</Button>
+        <Button size="sm" disabled={busy || just.trim().length < 10} onClick={submit} data-testid="reissue-confirm-btn">{busy ? 'Generando...' : 'Emitir certificado'}</Button>
       </div>
     </div>
   );
