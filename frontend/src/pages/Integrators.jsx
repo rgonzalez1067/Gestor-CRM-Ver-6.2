@@ -993,12 +993,9 @@ export const Integrators = () => {
 
   const submitCloseProject = async () => {
     if (!closeTarget) return;
-    const respEmail = (closeRespEmail || '').trim();
-    if (!respEmail || !EMAIL_RE.test(respEmail)) {
-      toast.error('El campo "Correo del Responsable del Integrador" debe contener un e-mail válido para poder cerrar el proyecto.');
-      return;
-    }
     if (closeToList.length === 0) { toast.error('Seleccione al menos un Destinatario (Para)'); return; }
+    // «Usuario Integrador» = Responsable precargado si fue seleccionado; si no, el primer destinatario (Para).
+    const respEmail = closeToList.find(e => e.toLowerCase() === (closeRespEmail || '').trim().toLowerCase()) || closeToList[0];
     setClosing(true);
     try {
       const fd = new FormData();
@@ -1293,26 +1290,7 @@ export const Integrators = () => {
                       {closeTarget && <p className="text-xs text-blue-600 mt-0.5">Integrador: {closeTarget.name}{closeTarget.app_name ? ` — ${closeTarget.app_name}` : ''}</p>}
                     </div>
                     <CloseRecipientsPicker integratorId={closeModal2Open ? closeTarget?.integrator_id : null} value={closeToList}
-                      onChange={(list) => { setCloseToList(list); if (!closeRespEmail.trim() && list[0]) setCloseRespEmail(list[0]); }} />
-                    <div>
-                      <Label className="text-sm font-medium">
-                        Correo del Responsable del Integrador <span className="text-red-500">*</span>
-                      </Label>
-                      <Input
-                        type="email"
-                        value={closeRespEmail}
-                        onChange={(e) => setCloseRespEmail(e.target.value)}
-                        placeholder="responsable@empresa.com"
-                        data-testid="close-resp-email-input"
-                        className={`mt-1 ${closeRespEmail && !EMAIL_RE.test(closeRespEmail.trim()) ? 'border-red-400 focus-visible:ring-red-400' : ''}`}
-                      />
-                      <p className="text-xs text-slate-500 mt-1">
-                        Se usa en la variable «Usuario Integrador» del correo y del certificado. Obligatorio.
-                      </p>
-                      {closeRespEmail && !EMAIL_RE.test(closeRespEmail.trim()) && (
-                        <p className="text-[11px] text-red-500 mt-0.5" data-testid="close-resp-email-error">Formato de correo inválido</p>
-                      )}
-                    </div>
+                      onChange={setCloseToList} />
                     <div>
                       <Label className="text-sm font-medium">Anexos complementarios <span className="text-xs text-slate-400">(opcional)</span></Label>
                       <input type="file" multiple onChange={handleCloseFilesAdd} className="mt-1 block w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-slate-700 file:text-white file:cursor-pointer hover:file:bg-slate-800" data-testid="close-files-input" />
@@ -1368,7 +1346,7 @@ export const Integrators = () => {
                     </div>
                     <div className="flex justify-end gap-3 pt-3 border-t">
                       <Button variant="outline" onClick={() => { setCloseModal2Open(false); setCloseModal1Open(true); }} data-testid="close-modal2-back">Atrás</Button>
-                      <Button onClick={submitCloseProject} disabled={closing || closeToList.length === 0 || !closeRespEmail.trim() || !EMAIL_RE.test(closeRespEmail.trim())} className="bg-emerald-600 hover:bg-emerald-700 text-white" data-testid="close-modal2-submit">
+                      <Button onClick={submitCloseProject} disabled={closing || closeToList.length === 0} className="bg-emerald-600 hover:bg-emerald-700 text-white" data-testid="close-modal2-submit">
                         <ShieldCheck size={14} className="mr-1.5" />
                         {closing ? 'Cerrando…' : 'Cerrar y Certificar'}
                       </Button>
