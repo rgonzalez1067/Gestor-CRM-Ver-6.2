@@ -1,5 +1,17 @@
 import { Input } from '../../ui/input';
-import { Store, Calculator } from 'lucide-react';
+import { Store, Calculator, CheckSquare, Square, MinusSquare } from 'lucide-react';
+
+const MarkAllButton = ({ state, onClick, testId, light }) => {
+  const Icon = state === 'all' ? CheckSquare : state === 'some' ? MinusSquare : Square;
+  return (
+    <button type="button" onClick={onClick} data-testid={testId}
+      className={`ml-auto shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold normal-case transition-colors ${light
+        ? 'border-white/60 text-white hover:bg-white/15'
+        : state === 'all' ? 'bg-indigo-600 border-indigo-600 text-white hover:bg-indigo-700' : 'bg-white border-indigo-300 text-indigo-700 hover:bg-indigo-50'}`}>
+      <Icon size={12} /> {state === 'all' ? 'Desmarcar todas' : 'Marcar todas'}
+    </button>
+  );
+};
 
 // Grilla de sucursales seleccionables por RIF con cajas por tienda (modo desglose).
 // rifs: [{client_id, rif, legal_name, marca_name, stores:[{client_id,name,is_principal}]}]
@@ -29,16 +41,23 @@ export const StoresBoxesGrid = ({ rifs, picked, onPick, boxes, onBoxes, desglose
         return (
           <div key={r.client_id} data-testid={`scope-rif-block-${r.client_id}`}>
             {showBrand && (
-              <div className="sticky top-0 z-10 px-3 py-1.5 bg-teal-600 text-white text-[11px] font-bold uppercase tracking-wide flex items-center justify-between" data-testid={`scope-brand-header-${brand}`}>
+              <div className="sticky top-0 z-10 px-3 py-1.5 bg-teal-600 text-white text-[11px] font-bold uppercase tracking-wide flex items-center gap-3" data-testid={`scope-brand-header-${brand}`}>
                 <span>Marca: {brand}</span>
                 <span className="normal-case font-medium opacity-90">{brandRifs.length} RIF · {brandStores} tienda(s){desglose ? ` · ${brandBoxes} cajas` : ''}</span>
+                {(() => {
+                  const totalStores = brandRifs.reduce((a, x) => a + x.stores.length, 0);
+                  const st = brandStores === 0 ? 'none' : brandStores >= totalStores ? 'all' : 'some';
+                  return totalStores > 0 && <MarkAllButton light state={st} testId={`scope-brand-all-${brand}`}
+                    onClick={() => brandRifs.forEach(x => onPick(x.client_id, st === 'all' ? [] : x.stores.map(z => z.client_id)))} />;
+                })()}
               </div>
             )}
             <div className="px-3 py-1.5 bg-indigo-50/60 flex items-center gap-2 text-xs">
               <span className="font-mono text-slate-500">{r.rif}</span>
               <span className="font-semibold text-slate-800 truncate">{r.legal_name}</span>
-              <button type="button" className="ml-auto text-[11px] text-indigo-600 hover:underline" data-testid={`scope-stores-all-${r.client_id}`}
-                onClick={() => onPick(r.client_id, allOn ? [] : r.stores.map(s => s.client_id))}>{allOn ? 'Quitar todas' : 'Todas'}</button>
+              <span className="text-[10px] text-slate-500 shrink-0" data-testid={`scope-stores-count-${r.client_id}`}>{sel.length}/{r.stores.length} sucursales</span>
+              {r.stores.length > 0 && <MarkAllButton state={allOn ? 'all' : sel.length ? 'some' : 'none'} testId={`scope-stores-all-${r.client_id}`}
+                onClick={() => onPick(r.client_id, allOn ? [] : r.stores.map(s => s.client_id))} />}
             </div>
             {r.stores.map(s => {
               const on = sel.includes(s.client_id);
