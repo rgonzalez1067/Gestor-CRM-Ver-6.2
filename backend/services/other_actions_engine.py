@@ -63,6 +63,8 @@ async def _dispatch_guaranteed_only(
     extra_attachments: Optional[list],
     prepend_signature_html: Optional[str],
     sender: Optional[str] = None,
+    cc: Optional[list] = None,
+    grouped: bool = False,
 ) -> dict:
     """Envío mínimo garantizado cuando la acción no tiene config: notifica igual
     al Integrador y a los correos adicionales con un cuerpo genérico + firma."""
@@ -82,6 +84,16 @@ async def _dispatch_guaranteed_only(
     subject = _render(tpl["subject"], template_vars) or fallback_subject or "Notificación"
     body = _render(tpl["body_html"], template_vars)
     sent_to: list[str] = []
+    if grouped:
+        try:
+            await send_email(to=list(guaranteed_to), subject=subject, html=body, action=f"{action_id}_other",
+                             cc=[c for c in (cc or []) if c.lower() not in {g.lower() for g in guaranteed_to}] or None,
+                             attachments=(extra_attachments or None), sender=sender, reply_to=sender)
+            sent_to = list(guaranteed_to)
+        except Exception as e:  # noqa: BLE001
+            logger.error(f"[other-actions] Error (garantizado agrupado) enviando a {guaranteed_to}: {e}")
+        return {"dispatched": True, "disabled": False, "sent_count": len(sent_to), "recipients": sent_to,
+                "reason": "guaranteed_only", "skipped": [] if sent_to else [{"row_id": "guaranteed", "reason": "error"}]}
     for g_email in guaranteed_to:
         try:
             await send_email(to=[g_email], subject=subject, html=body,
@@ -108,6 +120,7 @@ async def dispatch_other_action(
     client: Optional[dict] = None,
     guaranteed_to: Optional[list] = None,
     sender: Optional[str] = None,
+    guaranteed_grouped: bool = False,
 ) -> dict:
     """Despacha la acción según la config dinámica. Ver reglas en el docstring
     del módulo.
@@ -141,6 +154,7 @@ async def dispatch_other_action(
             return await _dispatch_guaranteed_only(
                 action_id, template_vars, current_user, fallback_subject,
                 guaranteed_to, extra_attachments, prepend_signature_html, sender,
+                cc=extra_cc if guaranteed_grouped else None, grouped=guaranteed_grouped,
             )
         return {"dispatched": False, "reason": "no_config"}
 
@@ -343,6 +357,19 @@ async def dispatch_other_action(
             template_vars["Firma_Notificacion_Global"] = sig_html
         g_subject = _render(g_tpl.get("subject", ""), template_vars) or fallback_subject or "Notificación"
         g_body = _render(g_tpl.get("body_html", "") or g_tpl.get("body", ""), template_vars)
+        if guaranteed_grouped:
+            # Un único correo: To[] = destinatarios seleccionados (aunque ya recibieran como CC de una fila), CC aparte.
+            g_to = list(guaranteed_to)
+            g_cc = [c for c in extra_cc if c.lower() not in {g.lower() for g in g_to}] or None
+            try:
+                await send_email(to=g_to, subject=g_subject, html=g_body, action=f"{action_id}_other", cc=g_cc,
+                                 attachments=(extra_attachments or None), sender=sender, reply_to=sender)
+                sent_count += 1
+                sent_to.extend(g_to)
+            except Exception as e:  # noqa: BLE001
+                logger.error(f"[other-actions] Error (garantizado agrupado) enviando a {g_to}: {e}")
+                skipped.append({"row_id": "guaranteed", "reason": str(e)})
+            guaranteed_to = []
         for g_email in guaranteed_to:
             if g_email.lower() in delivered:
                 continue

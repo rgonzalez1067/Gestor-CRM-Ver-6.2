@@ -103,3 +103,36 @@ async def register_locked_change(existing, changes, reason, user):
         {"integrator_id": existing["integrator_id"], "$or": [{"status": {"$exists": False}}, {"status": "vigente"}]},
         {"$set": {"status": "desactualizado", "status_updated_at": now.isoformat(), "status_note": reason}})
     return True
+
+
+KEY_META_LABELS = {"app_name": "Nombre del Aplicativo", "name": "Nombre / Razón Social de la Empresa",
+                   "componente_version": "Componente y Versión"}
+
+
+async def audit_trail(accion: str, registro_id: str, user: dict | None, nuevos: dict, anteriores: dict | None = None,
+                      endpoint: str = "integradores"):
+    """Registro explícito en la tabla inmutable audit_trails."""
+    user = user or {}
+    await getattr(db, "raw", db)["audit_trails"].insert_one({
+        "modulo": "Integradores", "entidad": "integrators", "registro_id": registro_id, "entidad_id": registro_id,
+        "accion": accion, "valores_anteriores": anteriores, "valores_nuevos": nuevos,
+        "campos_modificados": list((nuevos or {}).keys()), "usuario_id": user.get("user_id"),
+        "usuario_nombre": f"{user.get('first_name', '')} {user.get('last_name', '')}".strip() or user.get("email", "Sistema"),
+        "usuario_email": user.get("email", ""), "endpoint": endpoint, "fecha_hora": datetime.now(timezone.utc),
+    })
+
+
+async def mark_cert_outdated(integrator_ids: list, reason: str, user: dict | None) -> int:
+    """Cambio en datos clave (nombre de aplicativo, empresa o componente/versión): habilita la re-emisión."""
+    now = datetime.now(timezone.utc).isoformat()
+    ids = [i for i in integrator_ids if await db.integrator_certificates.count_documents({"integrator_id": i})]
+    if not ids:
+        return 0
+    await db.integrators.update_many({"integrator_id": {"$in": ids}}, {"$set": {
+        "cert_outdated": True, "cert_outdated_at": now, "cert_outdated_reason": reason, "cert_outdated_by": (user or {}).get("email")}})
+    await db.integrator_certificates.update_many(
+        {"integrator_id": {"$in": ids}, "$or": [{"status": {"$exists": False}}, {"status": "vigente"}]},
+        {"$set": {"status": "desactualizado", "status_updated_at": now, "status_note": reason}})
+    for i in ids:
+        await audit_trail("CERTIFICADO_DESACTUALIZADO", i, user, {"motivo": reason})
+    return len(ids)

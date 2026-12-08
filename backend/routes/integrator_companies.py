@@ -217,6 +217,9 @@ async def update_company(empresa_id: str, payload: CompanyPayload, authorization
     await db[COLL].update_one({"empresa_id": empresa_id}, {"$set": data})
     if data["razon_social"] != existing.get("razon_social"):
         await db.integrators.update_many({"empresa_integradora_id": empresa_id}, {"$set": {"name": data["razon_social"]}})
+        from services.integrator_locks import mark_cert_outdated
+        _ids = await db.integrators.distinct("integrator_id", {"empresa_integradora_id": empresa_id})
+        await mark_cert_outdated(_ids, f"Cambio en Nombre / Razón Social de la Empresa: {existing.get('razon_social')} → {data['razon_social']}", user)
     return await get_company(empresa_id, authorization)
 
 

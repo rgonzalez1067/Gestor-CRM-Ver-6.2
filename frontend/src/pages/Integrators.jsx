@@ -21,6 +21,7 @@ import { MassCommChooserDialog } from '../components/MassCommChooserDialog';
 import { BankMassCommunicationDialog } from '../components/BankMassCommunicationDialog';
 import { IntegratorCertificatesCell } from '../components/IntegratorCertificatesCell';
 import PurgeIntegratorsDialog from '../components/PurgeIntegratorsDialog';
+import { CloseRecipientsPicker } from '../components/integrators/CloseRecipientsPicker';
 import { SuspendProjectDialog } from '../components/integrators/SuspendProjectDialog';
 import { CompanyDirectory } from '../components/integrators/companies/CompanyDirectory';
 import { ProductRequestPicker, toggleRequest } from '../components/integrators/apps/ProductRequestPicker';
@@ -577,7 +578,9 @@ export const Integrators = () => {
   const toggleCert = async (integratorId, serviceId, currentVal) => {
     const intg = integrators.find(i => i.integrator_id === integratorId);
     if (!intg) return;
-    const next = intg.project_scope === 'expansion'
+    // Vista de Proyectos: S (Solicitado) pasa siempre a P (Pendiente), nunca a N/A.
+    const next = currentVal === 'S' ? 'P'
+      : intg.project_scope === 'expansion'
       ? toggleRequest(currentVal || 'N/A', 'N/A')
       : CERT_CYCLE[(CERT_CYCLE.indexOf(currentVal || 'N/A') + 1) % CERT_CYCLE.length];
     if (!isActiveProject(intg)) {
@@ -868,6 +871,7 @@ export const Integrators = () => {
   const [closeRespEmail, setCloseRespEmail] = useState('');
   const [closeFiles, setCloseFiles] = useState([]);
   const [closeExtraList, setCloseExtraList] = useState([]);
+  const [closeToList, setCloseToList] = useState([]);
   const [closeNewRecipient, setCloseNewRecipient] = useState('');
   const [closing, setClosing] = useState(false);
   const [closePreviewOpen, setClosePreviewOpen] = useState(false);
@@ -993,12 +997,14 @@ export const Integrators = () => {
       toast.error('El campo "Correo del Responsable del Integrador" debe contener un e-mail válido para poder cerrar el proyecto.');
       return;
     }
+    if (closeToList.length === 0) { toast.error('Seleccione al menos un Destinatario (Para)'); return; }
     setClosing(true);
     try {
       const fd = new FormData();
       fd.append('componente', closeComponente.trim());
       fd.append('version_componente', closeVersion.trim());
       fd.append('responsable_email', respEmail);
+      fd.append('to_recipients', closeToList.join(', '));
       if (closeExtraList.length > 0) fd.append('extra_recipients', closeExtraList.join(', '));
       (closeFiles || []).forEach((f) => fd.append('files', f));
       const res = await api.post(`/integrators/${closeTarget.integrator_id}/close`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
@@ -1273,7 +1279,7 @@ export const Integrators = () => {
 
               {/* Modal 2: Comunicación y Anexos — estandarizado (forma de "Personalizar Comunicación") */}
               <Dialog open={closeModal2Open} onOpenChange={setCloseModal2Open}>
-                <DialogContent className="max-w-md" data-testid="close-modal-2">
+                <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto" data-testid="close-modal-2">
                   <DialogHeader>
                     <DialogTitle className="flex items-center gap-2 text-blue-700">
                       <Mail size={20} className="text-blue-500" />
@@ -1285,6 +1291,7 @@ export const Integrators = () => {
                       <p>Acción: <strong>Cierre de Proyecto de Integración</strong></p>
                       {closeTarget && <p className="text-xs text-blue-600 mt-0.5">Integrador: {closeTarget.name}{closeTarget.app_name ? ` — ${closeTarget.app_name}` : ''}</p>}
                     </div>
+                    <CloseRecipientsPicker integratorId={closeModal2Open ? closeTarget?.integrator_id : null} value={closeToList} onChange={setCloseToList} />
                     <div>
                       <Label className="text-sm font-medium">
                         Correo del Responsable del Integrador <span className="text-red-500">*</span>
@@ -1298,7 +1305,7 @@ export const Integrators = () => {
                         className={`mt-1 ${closeRespEmail && !EMAIL_RE.test(closeRespEmail.trim()) ? 'border-red-400 focus-visible:ring-red-400' : ''}`}
                       />
                       <p className="text-xs text-slate-500 mt-1">
-                        Recibirá el correo de cierre con el certificado (variable «Usuario Integrador»). Obligatorio.
+                        Se usa en la variable «Usuario Integrador» del correo y del certificado. Obligatorio.
                       </p>
                       {closeRespEmail && !EMAIL_RE.test(closeRespEmail.trim()) && (
                         <p className="text-[11px] text-red-500 mt-0.5" data-testid="close-resp-email-error">Formato de correo inválido</p>
@@ -1355,11 +1362,11 @@ export const Integrators = () => {
                           ))}
                         </div>
                       )}
-                      <p className="text-xs text-slate-400 mt-1">Se enviarán en copia junto al integrador.</p>
+                      <p className="text-xs text-slate-400 mt-1">Se enviarán en copia (CC) del mismo correo.</p>
                     </div>
                     <div className="flex justify-end gap-3 pt-3 border-t">
                       <Button variant="outline" onClick={() => { setCloseModal2Open(false); setCloseModal1Open(true); }} data-testid="close-modal2-back">Atrás</Button>
-                      <Button onClick={submitCloseProject} disabled={closing || !closeRespEmail.trim() || !EMAIL_RE.test(closeRespEmail.trim())} className="bg-emerald-600 hover:bg-emerald-700 text-white" data-testid="close-modal2-submit">
+                      <Button onClick={submitCloseProject} disabled={closing || closeToList.length === 0 || !closeRespEmail.trim() || !EMAIL_RE.test(closeRespEmail.trim())} className="bg-emerald-600 hover:bg-emerald-700 text-white" data-testid="close-modal2-submit">
                         <ShieldCheck size={14} className="mr-1.5" />
                         {closing ? 'Cerrando…' : 'Cerrar y Certificar'}
                       </Button>

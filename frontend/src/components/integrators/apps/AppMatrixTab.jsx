@@ -25,7 +25,7 @@ export const AppMatrixTab = ({ app, products, editable, locked, onSaved }) => {
   const isProject = app.project_scope === 'expansion';
   const cycle = (pid) => setDraft((d) => {
     const cur = d[pid] || 'N/A';
-    if (isProject) return { ...d, [pid]: toggleRequest(cur, (app.certifications || {})[pid] || 'N/A') };
+    if (isProject) return { ...d, [pid]: cur === 'S' ? 'P' : toggleRequest(cur, (app.certifications || {})[pid] || 'N/A') };
     return { ...d, [pid]: CERT_CYCLE[(CERT_CYCLE.indexOf(cur) + 1) % CERT_CYCLE.length] };
   });
   const save = async () => {

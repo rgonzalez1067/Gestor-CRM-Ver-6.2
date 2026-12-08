@@ -74,7 +74,7 @@ export const AppCertificatesTab = ({ app, canManage, onChanged }) => {
       {app.cert_outdated && (
         <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 flex items-start gap-2" data-testid="cert-outdated-banner">
           <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-          <span><b>Certificado desactualizado:</b> la Matriz de Productos cambió después de su emisión{app.cert_outdated_reason ? ` (motivo: ${app.cert_outdated_reason})` : ''}. Debe re-emitirse.</span>
+          <span><b>Certificado desactualizado:</b> cambiaron datos clave después de su emisión (Matriz de Productos, Nombre del Aplicativo, Empresa o Componente/Versión){app.cert_outdated_reason ? ` — ${app.cert_outdated_reason}` : ''}. Debe re-emitirse.</span>
         </div>
       )}
       <div className="flex items-center justify-between">

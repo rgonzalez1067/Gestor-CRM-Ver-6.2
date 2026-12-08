@@ -5099,3 +5099,9 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 - Monotienda sobre sucursal hija: project.client_sede = nombre de la sucursal del scope_tree (quote_transitions, aplica a Cotizaciones y Proyectos Directos); Ficha Técnica usa _single_store_name; migración idempotente fix_single_store_sede_names al arrancar.
 - Ficha Técnica regenerada desde el proyecto (/projects/{id}/ficha-tecnica): quote_like incluye scope_tree y client_sede del proyecto para monotienda.
 - Re-enlace de jerarquía huérfana (structures_rebuild.relink_orphan_hierarchy): clientes con marca_id/grupo_economico_id inexistentes se re-enlazan por nombre o se recrean con el mismo ID; corre en Reconstruir Estructuras y tras importar Clientes/Marcas/Grupos. Botones Marcar/Desmarcar todas por RIF y por Marca en StoresBoxesGrid (QA iteration_420).
+
+## Dic 2026 — Integradores: cierre, matriz S→P, reemisión por datos clave
+- Cierre: GET /integrators/{id}/close/recipients (contactos del aplicativo + Empresa Integradora, parse de correos múltiples); modal con CloseRecipientsPicker (Para multi-select, Seleccionar todos); POST /close acepta to_recipients → un solo correo To[]+CC (dispatch_other_action guaranteed_grouped). Bug raíz: campo `email` con varios correos se enviaba como una sola dirección inválida.
+- Wizard contactos: Email en fila completa.
+- Matriz vista Proyectos: S → P (Integrators.toggleCert, AppMatrixTab).
+- Reemisión: cambios de app_name, name (razón social, también desde Empresa) o componente_version marcan cert_outdated (integrator_locks.mark_cert_outdated); reissue permitido si hay delta, cert_outdated o comp/versión distinta (usa todos los C). audit_trails: CERTIFICADO_DESACTUALIZADO, CERTIFICADO_REEMITIDO, CORREO_CIERRE_ENVIADO.

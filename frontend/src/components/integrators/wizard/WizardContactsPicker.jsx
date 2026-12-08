@@ -71,13 +71,15 @@ export const WizardContactsPicker = ({ empresaId, contacts, onChange, required }
         {list.map((c, idx) => (
           <div key={c.contact_id || idx} className="grid grid-cols-12 gap-2 items-center rounded-md border border-slate-200 bg-slate-50 p-2" data-testid={`wizard-contact-row-${idx}`}>
             <span className="col-span-1 flex justify-center" title={idx === 0 ? 'Responsable principal' : ''}>{idx === 0 ? <Star size={14} className="text-amber-500 fill-amber-400" /> : <span className="text-[10px] text-slate-400">{idx + 1}</span>}</span>
-            {c._new ? (<>
-              <Input className="col-span-3 h-8 text-xs bg-white" placeholder={`Nombre${required && idx === 0 ? ' *' : ''}`} value={c.name} onChange={(e) => update(idx, { name: e.target.value })} data-testid={`wizard-resp-name${idx ? `-${idx}` : ''}`} />
-              <Input className={`col-span-2 h-8 text-xs bg-white ${c.email && !EMAIL_RE.test(c.email.trim()) ? 'border-red-400' : ''}`} placeholder="Email" value={c.email} onChange={(e) => update(idx, { email: e.target.value })} data-testid={`wizard-resp-email${idx ? `-${idx}` : ''}`} />
-              <Input className="col-span-2 h-8 text-xs bg-white" placeholder="Teléfono" value={c.phone} onChange={(e) => update(idx, { phone: e.target.value })} data-testid={`wizard-resp-phone${idx ? `-${idx}` : ''}`} />
-              <ContactRoleSelect className="col-span-3 h-8" value={c.role} onChange={(v) => update(idx, { role: v })} testId={`wizard-resp-role${idx ? `-${idx}` : ''}`} />
-            </>) : (
-              <div className="col-span-10 text-xs"><span className="font-semibold text-slate-800">{c.name}</span> <span className="text-slate-500">{c.email}{c.phone ? ` · ${c.phone}` : ''}</span>{c.role && <span className="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-cyan-50 text-cyan-700">{c.role}</span>}</div>
+            {c._new ? (
+              <div className="col-span-10 grid grid-cols-3 gap-2">
+                <Input className="h-8 text-xs bg-white" placeholder={`Nombre${required && idx === 0 ? ' *' : ''}`} value={c.name} onChange={(e) => update(idx, { name: e.target.value })} data-testid={`wizard-resp-name${idx ? `-${idx}` : ''}`} />
+                <Input className="h-8 text-xs bg-white" placeholder="Teléfono" value={c.phone} onChange={(e) => update(idx, { phone: e.target.value })} data-testid={`wizard-resp-phone${idx ? `-${idx}` : ''}`} />
+                <ContactRoleSelect className="h-8" value={c.role} onChange={(v) => update(idx, { role: v })} testId={`wizard-resp-role${idx ? `-${idx}` : ''}`} />
+                <Input type="email" title={c.email} className={`col-span-3 h-8 text-xs bg-white ${c.email && !EMAIL_RE.test(c.email.trim()) ? 'border-red-400' : ''}`} placeholder="Email" value={c.email} onChange={(e) => update(idx, { email: e.target.value })} data-testid={`wizard-resp-email${idx ? `-${idx}` : ''}`} />
+              </div>
+            ) : (
+              <div className="col-span-10 text-xs break-all"><span className="font-semibold text-slate-800">{c.name}</span> <span className="text-slate-500">{c.email}{c.phone ? ` · ${c.phone}` : ''}</span>{c.role && <span className="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-cyan-50 text-cyan-700">{c.role}</span>}</div>
             )}
             <button type="button" className="col-span-1 text-red-400 hover:text-red-600 flex justify-center" onClick={() => onChange(list.filter((_, i) => i !== idx))} data-testid={`wizard-contact-remove-${idx}`}><X size={14} /></button>
           </div>

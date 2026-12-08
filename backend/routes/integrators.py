@@ -375,6 +375,12 @@ async def update_integrator(integrator_id: str, integrator: IntegratorCreate, au
     )
     if _locked_change:
         await register_locked_change(existing, _changes, change_reason, current_user)
+    # Datos clave del certificado (nombre del aplicativo, empresa, componente/versión): habilitan re-emisión.
+    from services.integrator_locks import KEY_META_LABELS, mark_cert_outdated
+    _key_changed = [lbl for k, lbl in KEY_META_LABELS.items()
+                    if k in update_data and (str(update_data.get(k) or "").strip() != str(existing.get(k) or "").strip())]
+    if _key_changed:
+        await mark_cert_outdated([integrator_id], f"Cambio en {', '.join(_key_changed)}", current_user)
     await _prune_cert_baseline(integrator_id)
     
     updated = await db.integrators.find_one({"integrator_id": integrator_id}, {"_id": 0})
@@ -794,6 +800,7 @@ async def close_integrator_project(
     version_componente: Optional[str] = Form(None),
     extra_recipients: Optional[str] = Form(None),
     responsable_email: Optional[str] = Form(None),
+    to_recipients: Optional[str] = Form(None),
     files: List[UploadFile] = File(default=[]),
     authorization: Optional[str] = Header(None),
 ):
@@ -913,19 +920,22 @@ async def close_integrator_project(
     # Destinatarios GARANTIZADOS del cierre (Requerimiento A/B): correos de la
     # ficha del Integrador (lista de contactos + campo `email`) MÁS los adicionales
     # del Modal 2. Siempre reciben, sin depender de la config de "Otras Acciones".
-    guaranteed_close = []
-    for _c in (existing.get("contacts") or []):
-        _ce = (_c.get("email") or "").strip()
-        if _ce and "@" in _ce:
-            guaranteed_close.append(_ce)
-    _ie = (existing.get("email") or "").strip()
-    if _ie and "@" in _ie:
-        guaranteed_close.append(_ie)
-    # Responsable por parte del Integrador (Usuario Integrador): SIEMPRE recibe el
-    # correo de cierre (resuelto arriba con cascada principal_contact_email → contacts[0]).
-    if _valid_email(resp_email):
-        guaranteed_close.append(resp_email)
-    guaranteed_close.extend(extra_cc)
+    _EMAIL_RX = r"[^\s<>@,;'\"]+@[^\s<>@,;'\"]+\.[^\s<>@,;'\"]+"
+    selected_to = re.findall(_EMAIL_RX, to_recipients or "")
+    if to_recipients is not None:
+        # Destinatarios principales (Para) elegidos en el modal: un único correo To[] + CC.
+        if not selected_to:
+            raise HTTPException(status_code=400, detail="Seleccione al menos un Destinatario (Para) del Integrador")
+        guaranteed_close = selected_to
+    else:
+        guaranteed_close = []
+        for _c in (existing.get("contacts") or []):
+            guaranteed_close.extend(re.findall(_EMAIL_RX, _c.get("email") or ""))
+        # El campo `email` puede traer varios correos ("a@x.com  'Nombre' <b@x.com>").
+        guaranteed_close.extend(re.findall(_EMAIL_RX, existing.get("email") or ""))
+        if _valid_email(resp_email):
+            guaranteed_close.append(resp_email)
+        guaranteed_close.extend(extra_cc)
 
     # ---------- Persistencia / grillas ----------
     cert_set = {
@@ -1020,13 +1030,64 @@ async def close_integrator_project(
             extra_cc=extra_cc or None,
             guaranteed_to=guaranteed_close or None,
             sender=await resolve_sender_for_area("integradores"),
+            guaranteed_grouped=to_recipients is not None,
         )
     except Exception as e:
         logger.warning(f"[close] dispatch integration_project_closed falló: {e}")
+    try:
+        from services.integrator_locks import audit_trail
+        await audit_trail("CORREO_CIERRE_ENVIADO", target_id, current_user, {
+            "para": guaranteed_close, "cc": extra_cc, "enviados": (dispatch_result or {}).get("recipients"),
+            "fallidos": (dispatch_result or {}).get("skipped"), "anexos": [a["filename"] for a in attachments]})
+    except Exception as e:
+        logger.warning(f"[close] audit_trails: {e}")
     return {"status": "ok", "bypass": False, "replaced": replaced,
             "productos_certificados": productos_str,
             "certificate_generated": bool(cert_bytes),
             "integrator": updated, "notification": dispatch_result}
+
+
+@router.get("/integrators/{integrator_id}/close/recipients")
+async def integrator_close_recipients(integrator_id: str, authorization: Optional[str] = Header(None)):
+    """Directorio completo de contactos del Integrador (ficha del aplicativo + Empresa Integradora) para el campo Para."""
+    await get_current_user(authorization)
+    intg = await db.integrators.find_one({"integrator_id": integrator_id}, {"_id": 0})
+    if not intg:
+        raise HTTPException(status_code=404, detail="Integrator not found")
+    _erx = re.compile(r"[^\s<>@,;'\"]+@[^\s<>@,;'\"]+\.[^\s<>@,;'\"]+")
+
+    def _parse(text):
+        """[(nombre, correo)] desde textos tipo "a@x.com  'Nombre' <b@x.com>"."""
+        res, last = [], 0
+        for m in _erx.finditer(text or ""):
+            name = re.sub(r"[<>'\",;]", " ", text[last:m.start()]).strip()
+            res.append((name, m.group(0)))
+            last = m.end()
+        return res
+    out, seen = [], set()
+
+    def add(name, email, role, source):
+        e = (email or "").strip().lower()
+        if not e or "@" not in e or e in seen:
+            return
+        seen.add(e)
+        out.append({"name": (name or "").strip(), "email": email.strip(), "role": (role or "").strip(), "source": source})
+
+    pe = (intg.get("principal_contact_email") or "")
+    for nm, em in _parse(pe if pe != "None" else ""):
+        add(intg.get("principal_contact_name") or nm, em, "Responsable del Integrador", "Aplicativo")
+    for c in (intg.get("contacts") or []):
+        for nm, em in _parse(c.get("email") or ""):
+            add(c.get("name") or nm, em, c.get("role") or c.get("cargo") or "Contacto", "Aplicativo")
+    for nm, em in _parse(intg.get("email") or ""):
+        add(nm, em, "Correo del Integrador", "Aplicativo")
+    if intg.get("empresa_integradora_id"):
+        emp = await db.empresas_integradoras.find_one({"empresa_id": intg["empresa_integradora_id"]}, {"_id": 0, "contacts": 1, "razon_social": 1})
+        for c in ((emp or {}).get("contacts") or []):
+            nm = c.get("name") or c.get("full_name") or f"{c.get('first_name', '')} {c.get('last_name', '')}".strip()
+            for pn, em in _parse(c.get("email") or ""):
+                add(nm or pn, em, c.get("role") or c.get("cargo") or c.get("tipo") or "Contacto corporativo", "Empresa Integradora")
+    return {"recipients": out}
 
 
 @router.post("/integrators/{integrator_id}/close/preview")
@@ -1155,8 +1216,16 @@ async def reissue_integrator_certificate(
         raise HTTPException(status_code=400, detail="Componente y Versión del Componente son obligatorios")
     await _refresh_products()
     delta_ids = _cert_delta_ids(existing)
+    meta_changed = bool(existing.get("cert_outdated")) or (
+        componente != (existing.get("cert_component") or "").strip() or version_componente != (existing.get("cert_version") or "").strip())
+    if not delta_ids and not meta_changed:
+        raise HTTPException(status_code=400, detail="No hay cambios para re-emitir: ni productos nuevos (C) en la Matriz, ni cambios en el Nombre del Aplicativo, la Empresa o el Componente/Versión.")
     if not delta_ids:
-        raise HTTPException(status_code=400, detail="No hay productos nuevos marcados como Certificados (C) desde la última emisión: no se puede emitir un certificado sin productos nuevos.")
+        # Re-emisión por datos clave: el certificado recoge todos los productos ya certificados.
+        _certs = existing.get("certifications") or {}
+        delta_ids = [pid for pid in INTEGRATOR_PRODUCT_IDS if str(_certs.get(pid, "")).strip().upper() == "C"]
+        if not delta_ids:
+            raise HTTPException(status_code=400, detail="El aplicativo no tiene productos certificados (C) para re-emitir el certificado.")
     existing["_delta_ids"] = delta_ids
     productos_str = _certified_products_string(existing)
     try:
@@ -1184,6 +1253,11 @@ async def reissue_integrator_certificate(
         "$set": {"cert_component": componente, "cert_version": version_componente, "cert_products": productos_str,
                  "cert_reissued_at": now_iso, "cert_reissued_by": current_user.get("email"), "cert_outdated": False},
         "$unset": {"cert_outdated_at": "", "cert_outdated_reason": "", "cert_outdated_by": ""}})
+    from services.integrator_locks import audit_trail
+    await audit_trail("CERTIFICADO_REEMITIDO", integrator_id, current_user, {
+        "certificate_id": cert_id, "componente": componente, "version": version_componente,
+        "app_name": existing.get("app_name"), "empresa": existing.get("name"), "productos": productos_str,
+        "motivo": existing.get("cert_outdated_reason") or ("Productos nuevos" if _cert_delta_ids(existing) else "Cambio de Componente/Versión")})
     return {"status": "ok", "certificate_id": cert_id, "productos_certificados": productos_str}
 
 
