@@ -1378,6 +1378,9 @@ async def download_ficha_tecnica(project_id: str, authorization: Optional[str] =
         # esto la tabla salía vacía. Fallback a la cotización origen si el proyecto
         # no los tuviera persistidos.
         "services": project.get("services") or quote_like.get("services") or [],
+        # Monotienda: nombre real de la sucursal seleccionada (no el del registro madre).
+        "scope_tree": project.get("scope_tree") or quote_like.get("scope_tree") or [],
+        "client_sede": pick(project.get("client_sede"), quote_like.get("client_sede")),
         "pg_setup_items": project.get("pg_setup_items") or quote_like.get("pg_setup_items") or [],
         "cantidad_cajas": project.get("box_count") or quote_like.get("cantidad_cajas") or 0,
         "economic_group": pick(project.get("economic_group"), quote_like.get("economic_group")),

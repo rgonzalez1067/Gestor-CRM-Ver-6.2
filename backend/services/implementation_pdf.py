@@ -37,7 +37,8 @@ def _single_store_name(quote: dict, client: dict) -> str:
     stores = [st for r in (quote.get("scope_tree") or []) for st in (r.get("stores") or [])]
     if len(stores) == 1 and not stores[0].get("is_principal") and (stores[0].get("name") or "").strip():
         return stores[0]["name"].strip()
-    return ((quote.get("cliente_sucursal") or "").strip() or ((client or {}).get("sucursal") or "").strip()
+    return ((quote.get("cliente_sucursal") or "").strip() or (quote.get("client_sede") or "").strip()
+            or ((client or {}).get("sucursal") or "").strip()
             or quote.get("store_name") or "Sede Principal")
 
 def _build_styles():

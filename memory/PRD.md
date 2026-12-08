@@ -5097,3 +5097,4 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 - /quotes/{id}/approve devuelve 409 ALREADY_APPROVED si ya está Aprobada (antes pedía motivo IRREGULAR). ApprovalBillingModal: ante 409 o corte de red verifica estado y, si está Aprobada, cierra con éxito.
 - send-to-implementation: si la cotización ya se convirtió en proyecto devuelve 409 ALREADY_IN_IMPLEMENTATION (con número de proyecto); el frontend lo muestra como éxito y refresca la lista.
 - Monotienda sobre sucursal hija: project.client_sede = nombre de la sucursal del scope_tree (quote_transitions, aplica a Cotizaciones y Proyectos Directos); Ficha Técnica usa _single_store_name; migración idempotente fix_single_store_sede_names al arrancar.
+- Ficha Técnica regenerada desde el proyecto (/projects/{id}/ficha-tecnica): quote_like incluye scope_tree y client_sede del proyecto para monotienda.
