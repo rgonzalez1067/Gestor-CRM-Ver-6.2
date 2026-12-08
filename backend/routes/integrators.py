@@ -381,6 +381,12 @@ async def update_integrator(integrator_id: str, integrator: IntegratorCreate, au
                     if k in update_data and (str(update_data.get(k) or "").strip() != str(existing.get(k) or "").strip())]
     if _key_changed:
         await mark_cert_outdated([integrator_id], f"Cambio en {', '.join(_key_changed)}", current_user)
+    # R → C: se decidió no recertificar; el producto sigue en la línea base y no entra al próximo certificado.
+    _old_c, _new_c = existing.get("certifications") or {}, update_data.get("certifications") or {}
+    _kept = [pid for pid, v in _new_c.items() if str(v).strip().upper() == "C" and str(_old_c.get(pid, "")).strip().upper() == "R"]
+    if _kept:
+        await db.integrators.update_one({"integrator_id": integrator_id, "cert_baseline": None}, {"$set": {"cert_baseline": []}})
+        await db.integrators.update_one({"integrator_id": integrator_id}, {"$addToSet": {"cert_baseline": {"$each": _kept}}})
     await _prune_cert_baseline(integrator_id)
     
     updated = await db.integrators.find_one({"integrator_id": integrator_id}, {"_id": 0})

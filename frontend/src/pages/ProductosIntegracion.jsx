@@ -4,15 +4,17 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Switch } from '../components/ui/switch';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../components/ui/alert-dialog';
-import { Plus, Pencil, Search, Boxes, Trash2, ArrowUpDown, ArrowDown, ArrowUp } from 'lucide-react';
+import { Plus, Pencil, Search, Boxes, Trash2, ArrowUpDown, ArrowDown, ArrowUp, Layers } from 'lucide-react';
 import { ProductoFormDialog } from '../components/productosIntegracion/ProductoFormDialog';
 import { CertifiedAppsHover } from '../components/productosIntegracion/CertifiedAppsHover';
+import { ModalityReportDialog } from '../components/productosIntegracion/ModalityReportDialog';
 import { toast } from 'sonner';
 import api from '../utils/api';
 import { usePermission } from '../hooks/usePermission';
 
 export default function ProductosIntegracion() {
   const { canEdit } = usePermission('productos_integracion');
+  const [modalityOpen, setModalityOpen] = useState(false);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -51,7 +53,11 @@ export default function ProductosIntegracion() {
         <div className="max-w-6xl mx-auto p-6 lg:p-8 page-fixed-main w-full">
           <div className="flex items-center justify-between gap-4 mb-5">
             <h1 className="text-3xl font-bold text-slate-900 font-manrope flex items-center gap-3"><Boxes className="text-brand-blue-600" size={28} />Productos para Integración</h1>
+            <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setModalityOpen(true)} data-testid="productos-modality-report-btn"><Layers size={16} className="mr-2" />Certificados por Modalidad</Button>
             {canEdit && <Button onClick={() => { setEditing(null); setFormOpen(true); }} className="bg-brand-green-600 hover:bg-brand-green-700" data-testid="productos-new-btn"><Plus size={16} className="mr-2" />Nuevo Producto</Button>}
+            </div>
+            <ModalityReportDialog open={modalityOpen} onOpenChange={setModalityOpen} />
           </div>
           <div className="flex items-center gap-3 mb-4">
             <div className="relative w-72"><Search size={14} className="absolute left-2.5 top-2.5 text-slate-400" />

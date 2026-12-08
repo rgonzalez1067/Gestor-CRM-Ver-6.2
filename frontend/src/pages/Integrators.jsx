@@ -579,7 +579,8 @@ export const Integrators = () => {
     const intg = integrators.find(i => i.integrator_id === integratorId);
     if (!intg) return;
     // Vista de Proyectos: S (Solicitado) pasa siempre a P (Pendiente), nunca a N/A.
-    const next = currentVal === 'S' ? 'P'
+    // R (Recertificación) → C: se decide no recertificar; vuelve a la línea base y no se imprime.
+    const next = currentVal === 'S' ? 'P' : currentVal === 'R' ? 'C'
       : intg.project_scope === 'expansion'
       ? toggleRequest(currentVal || 'N/A', 'N/A')
       : CERT_CYCLE[(CERT_CYCLE.indexOf(currentVal || 'N/A') + 1) % CERT_CYCLE.length];

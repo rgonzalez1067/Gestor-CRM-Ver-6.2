@@ -210,3 +210,53 @@ async def productos_certificados_pdf(producto_id: str, authorization: Optional[s
         col_ratios=[0.05, 0.3, 0.22, 0.13, 0.17, 0.13])
     fname = f"Certificados_{prod['codigo']}_{datetime.now(timezone.utc).strftime('%Y%m%d')}.pdf"
     return StreamingResponse(buf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{fname}"'})
+
+
+# ── Reporte: Integradores certificados por Modalidad de Integración ─────────
+async def _certified_by_modality(modalidad: Optional[str] = None) -> list:
+    q = {"integrator_status": "Certificado"}
+    if modalidad is not None:
+        q["integration_modality"] = {"$in": [modalidad, None, ""]} if modalidad == "Sin modalidad" else modalidad
+    apps = await db.integrators.find(q, {"_id": 0, "integrator_id": 1, "name": 1, "app_name": 1, "integration_type": 1,
+                                         "integration_modality": 1, "implementador": 1, "certifications": 1, "certified_at": 1}).to_list(10000)
+    if not ALL_PRODUCT_NAMES:
+        await refresh_products()
+    groups: dict = {}
+    for a in apps:
+        mod = (a.get("integration_modality") or "").strip() or "Sin modalidad"
+        prods = [ALL_PRODUCT_NAMES.get(pid, pid) for pid, v in (a.pop("certifications", None) or {}).items()
+                 if str(v).strip().upper() == "C"]
+        a["productos"] = sorted(prods, key=str.casefold)
+        groups.setdefault(mod, []).append(a)
+    out = []
+    for mod, items in groups.items():
+        items.sort(key=lambda x: ((x.get("name") or "").casefold(), (x.get("app_name") or "").casefold()))
+        out.append({"modalidad": mod, "total": len(items), "integradores": len({i.get("name") for i in items}), "apps": items})
+    out.sort(key=lambda g: (g["modalidad"] == "Sin modalidad", -g["total"], g["modalidad"].casefold()))
+    return out
+
+
+@router.get("/productos-integracion/reportes/modalidad")
+async def report_certified_by_modality(authorization: Optional[str] = Header(None)):
+    await _require_admin(authorization, "read")
+    return await _certified_by_modality()
+
+
+@router.get("/productos-integracion/reportes/modalidad/pdf")
+async def report_certified_by_modality_pdf(modalidad: Optional[str] = None, authorization: Optional[str] = Header(None)):
+    from fastapi.responses import StreamingResponse
+    from services.pdf_report import build_corporate_pdf
+    await _require_admin(authorization, "read")
+    groups = await _certified_by_modality(modalidad)
+    rows, n = [], 0
+    for g in groups:
+        for a in g["apps"]:
+            n += 1
+            rows.append([n, g["modalidad"], a.get("name") or "", a.get("app_name") or "", a.get("integration_type") or "",
+                         ", ".join(a["productos"]) or "—", a.get("implementador") or ""])
+    title = (f"Integradores Certificados — Modalidad «{modalidad}» ({n})" if modalidad
+             else f"Integradores Certificados por Modalidad de Integración ({n})")
+    buf = build_corporate_pdf(title, ["#", "Modalidad", "Integrador", "Aplicativo", "Tipo", "Medios de Pago Certificados", "Implementador"],
+                              rows, col_ratios=[0.04, 0.15, 0.18, 0.15, 0.08, 0.28, 0.12], force_landscape=True)
+    fname = f"Certificados_por_Modalidad_{datetime.now(timezone.utc).strftime('%Y%m%d')}.pdf"
+    return StreamingResponse(buf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{fname}"'})
