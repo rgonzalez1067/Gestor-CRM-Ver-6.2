@@ -1,0 +1,37 @@
+{
+  "summary": "Tested (1) the 'Certificados por Modalidad' report in Productos para Integración (API JSON + PDF + UI dialog) and (2) changing a Matrix cell from R to C in the Projects view, plus regressions (S->P, partial PUT keeps other fields). Everything requested works, with one edge case: on an Ampliación that is its own separate row, the product changed from R to C is still printed on the certificate when the base certified record has no cert_baseline (legacy data).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/integrators/{id}/close (scope=expansion, lines ~896-901)", "issue": "The delta is calculated from the cert_baseline of the OTHER certified row (same name + integration_type). The R->C block in PUT adds the product only to the expansion row's own cert_baseline. If the base row has no cert_baseline (345 of 346 certified records have cert_baseline=None, i.e. legacy) or the product is missing from it, the R->C product IS printed on the certificate. Reproduced with tests/test_iter422_expansion_legacy_rtoc.py: base A Certificado with no baseline, expansion B with TDD/TDC R->C, B.cert_baseline=['prod_tdd_tdc'], close -> products_included = ['TDD/TDC', 'TDC/TDD (excepto maestro)']. Fix: compute delta with base = set(_base_doc.cert_baseline or []) | set(existing.cert_baseline or []), and carry the expansion's baseline into the replaced base row at line ~969."},
+      {"endpoint": "POST /api/integrators/{id}/close/preview", "issue": "The preview calls _cert_delta_ids(existing) without the expansion base-doc logic that close uses, so the preview can list different products than the final certificate for expansions."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Integradores > Proyectos (non-expansion row)", "issues": ["The tooltip on an R cell still says 'Click para cambiar: P / C / N/A'. It should say R -> C (no recertificar)."]},
+      {"screen": "Integradores > Proyectos table at 1920px", "issues": ["The ACCIONES column is cut off at the right edge, so the header shows 'ACC' and the action icons are partly hidden. The table needs horizontal scrolling."]},
+      {"screen": "Productos para Integración", "issues": ["The user asked for a report 'similar to the per-product report (hover + PDF)'. The modality report is a dialog that expands on click; there is no hover popover. Acceptable, but please confirm with the user."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter422_r_to_c_modality_report.py", "/app/backend/tests/test_iter422_expansion_legacy_rtoc.py", "/app/test_reports/pytest/iter422.xml"],
+  "action_items": [
+    "Close (expansion): merge the expansion row's cert_baseline with the base row's baseline before calling _cert_delta_ids, so products changed R->C are never printed. Also persist the merged baseline onto the replaced base row.",
+    "Make /close/preview use the same base-doc/baseline logic as /close.",
+    "Optional: update the R-cell tooltip; fix the cut-off ACCIONES column."
+  ],
+  "critical_code_review_comments": [
+    "integrators.py update_integrator R->C: the logic is correct ($set [] when null, then $addToSet). _prune_cert_baseline keeps products in C/R and removes products moved to N/A/P. Verified.",
+    "_certified_by_modality: the 'Sin modalidad' filter uses $in [x, None, ''] but does not catch whitespace-only modality values that the grouping strips. Negligible.",
+    "integrators.py is 3330 lines and Integrators.jsx is 2871 lines; both should be split."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter422_r_to_c_modality_report.py", "/app/backend/tests/test_iter422_expansion_legacy_rtoc.py"],
+  "success_rate": {"backend": "12/12 requested tests pass; 1 edge-case bug reproduced (expansion + legacy baseline)", "frontend": "100%"},
+  "seed_data_creation": "None kept. Created TEST_Empresa Iter422/Iter422b/UI422 companies and TEST_App422* integrators, all deleted by id. One orphan integrator_certificates doc (cert_271b03d8e9e5) left by the expansion close test was deleted by id. The close test sent emails only to test.*@example.com addresses.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_iter422_r_to_c_modality_report.py -p no:randomly -v. Run tests/test_iter422_expansion_legacy_rtoc.py with -s: after the fix, products_included_ids printed for A should NOT contain prod_tdd_tdc. Deleting an integrator leaves its integrator_certificates docs behind, so delete them by certificate_id. In the UI, wait about 1.5s after search before clicking detail-{iid}, otherwise the matrix toggle is lost. Auth injection: localStorage session_token + user.",
+  "rca of the issue": "The R->C baseline is written to the expansion row (integrator_id=B). For a separate expansion row, close_integrator_project calculates the delta from _base_doc (the certified row A), whose cert_baseline is usually None for legacy records. Every C product is then treated as new, including the one marked 'no recertificar'."
+}

@@ -81,7 +81,8 @@ async def _refresh_products():
 def _cert_delta_ids(intg: dict, baseline_doc: dict = None) -> list:
     """Delta de Certificación: productos en S (Solicitado) o R (Recertificación), más los 'C' fuera de la línea base."""
     certs = intg.get("certifications") or {}
-    base = set((baseline_doc or intg).get("cert_baseline") or [])
+    # Unión: línea base del registro certificado (Ampliación) + la propia (p.ej. productos R → C no recertificados).
+    base = set((baseline_doc or intg).get("cert_baseline") or []) | set(intg.get("cert_baseline") or [])
     st = lambda pid: str(certs.get(pid, "")).strip().upper()
     # Solo productos activos del catálogo (los inactivos no se muestran en la Matriz ni se certifican).
     return [pid for pid in INTEGRATOR_PRODUCT_IDS if st(pid) in ("S", "R") or (st(pid) == "C" and pid not in base)]
@@ -972,6 +973,10 @@ async def close_integrator_project(
                           "certifications": existing.get("certifications", base.get("certifications", {})),
                           "updated_at": now_iso}},
             )
+            if existing.get("cert_baseline"):
+                await db.integrators.update_one({"integrator_id": base["integrator_id"], "cert_baseline": None}, {"$set": {"cert_baseline": []}})
+                await db.integrators.update_one({"integrator_id": base["integrator_id"]},
+                                                {"$addToSet": {"cert_baseline": {"$each": existing["cert_baseline"]}}})
             await db.integrators.delete_one({"integrator_id": integrator_id})
             target_id = base["integrator_id"]
             replaced = True
@@ -1119,6 +1124,12 @@ async def preview_integration_certificate(
     if not componente or not version_componente:
         raise HTTPException(status_code=400, detail="Componente y Versión del Componente son obligatorios")
     await _refresh_products()
+    _base_doc = existing
+    if existing.get("project_scope") == "expansion":
+        _base_doc = await db.integrators.find_one({
+            "name": existing.get("name"), "integration_type": existing.get("integration_type"),
+            "integrator_status": "Certificado", "integrator_id": {"$ne": integrator_id}}, {"_id": 0, "cert_baseline": 1}) or existing
+    existing["_delta_ids"] = _cert_delta_ids(existing, _base_doc)
     productos_str = _certified_products_string(existing)
     _impl_tpl_bytes = await _resolve_implementer_cert_template(existing)
     cert_bytes = await _generate_integration_certificate_pdf(existing, componente, version_componente, productos_str, base_pdf_bytes=_impl_tpl_bytes)
