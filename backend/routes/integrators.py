@@ -365,10 +365,10 @@ async def update_integrator(integrator_id: str, integrator: IntegratorCreate, au
                             {p["id"]: p["name"] for p in INTEGRATOR_PRODUCTS})
     _locked_change = enforce_lock(existing, _changes, change_reason, current_user)
     from services.integrator_locks import is_active, is_locked
-    if is_locked(existing) or not is_active(existing):
-        # Bloqueados: solo se escriben los campos enviados (evita borrar con defaults None).
-        _keep = set(sent_keys) | {"project_scope", "empresa_integradora_id", "name"}
-        update_data = {k: v for k, v in update_data.items() if k in _keep}
+    # Solo se escriben los campos enviados (evita borrar con defaults None en ediciones parciales,
+    # p.ej. el clic en la Matriz de Productos de la vista de Proyectos).
+    _keep = set(sent_keys) | {"project_scope", "empresa_integradora_id", "name"}
+    update_data = {k: v for k, v in update_data.items() if k in _keep}
     await db.integrators.update_one(
         {"integrator_id": integrator_id},
         {"$set": update_data}

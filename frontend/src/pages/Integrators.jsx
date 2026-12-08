@@ -1291,7 +1291,8 @@ export const Integrators = () => {
                       <p>Acción: <strong>Cierre de Proyecto de Integración</strong></p>
                       {closeTarget && <p className="text-xs text-blue-600 mt-0.5">Integrador: {closeTarget.name}{closeTarget.app_name ? ` — ${closeTarget.app_name}` : ''}</p>}
                     </div>
-                    <CloseRecipientsPicker integratorId={closeModal2Open ? closeTarget?.integrator_id : null} value={closeToList} onChange={setCloseToList} />
+                    <CloseRecipientsPicker integratorId={closeModal2Open ? closeTarget?.integrator_id : null} value={closeToList}
+                      onChange={(list) => { setCloseToList(list); if (!closeRespEmail.trim() && list[0]) setCloseRespEmail(list[0]); }} />
                     <div>
                       <Label className="text-sm font-medium">
                         Correo del Responsable del Integrador <span className="text-red-500">*</span>

@@ -1,0 +1,45 @@
+{
+  "summary": "Tested backend and frontend for features A-E. All requested features work end to end. (A) GET /close/recipients returns a deduped list of {name,email,role,source}. For XETUX it gives acastellanos@xetux.com and jperaza@xetux.com, and for the test project it includes the Empresa Integradora contacts. Closing through the UI sent ONE SMTP email with To=[2 selected + 1 manual] and CC=[test.cc2@example.com], confirmed in backend.err.log '[SMTP] Email enviado a [3 addresses]' and in email_logs (to/cc). Select-all toggles correctly, 0 selected disables submit, and the backend returns 400 when to_recipients is blank. (B) The wizard email input fills the whole row (502px vs 162px for name) and a 50-char email shows in full (scrollWidth 500 <= clientWidth 500). (C) In the Projects matrix, a new project goes S->P, and an Ampliación goes N/A->S->P->S; the UI and API values match. (D) Changing App Name in the ficha marks the cert 'Desactualizado' and shows cert-outdated-banner. Re-emitir then gives Vigente #002 and 'Versión anterior' #001. componente_version and razón social changes also mark it outdated. Reissue with no changes returns 400 (API and UI toast). (E) audit_trails has CERTIFICADO_DESACTUALIZADO, CERTIFICADO_REEMITIDO and CORREO_CIERRE_ENVIADO with para/cc/enviados/anexos. NEW CRITICAL BUG found (data loss): clicking a matrix cell in the Projects view wipes the project's contacts, principal_contact_*, email, componente_version, coordinador, observations and other fields.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "PUT /api/integrators/{id} (called by Projects-view matrix toggleCert)", "issue": "DATA LOSS. On active (unlocked) projects update_integrator does $set of the full IntegratorCreate.model_dump(), so every field the client leaves out is overwritten with None. toggleCert (Integrators.jsx ~592-603) sends only name/types/app_name/modality/status/gestor/categoria/last_contact_date/certifications. Reproduced: before the click contacts=[test.r@example.com], principal_contact_email, componente_version='TEST 1.0', coordinador, observations were set; after one matrix click they were all None. Side effects: the close modal can no longer prefill 'Correo del Responsable' (it was empty in the UI test). On an app that has certificates, the wiped componente_version would wrongly mark the cert outdated.", "priority": "CRITICAL"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/integrators/{id}/certificates/reissue", "issue": "A change to the ficha field 'componente_version' marks the cert outdated, but the reissue uses cert_component/cert_version: the backend defaults and the UI ReissueForm prefills from them. The new PDF does not show the new Componente/Versión unless the user retypes it."},
+      {"endpoint": "POST /api/integrators/{id}/certificates/reissue", "issue": "update_many to 'reemplazado' is redundant: _store_integrator_certificate already does it. The UI toast always says 'con la matriz vigente', even when the reissue is caused by a key-data change."},
+      {"endpoint": "DELETE /api/integrators/{id}", "issue": "Does not delete integrator_certificates or certificado_expediente_documentos, which are left orphaned. Removed by hand for the test data."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Integrators.jsx toggleCert", "issue": "Sends a partial payload to the full-replace PUT, which wipes project data (see backend critical).", "selector": "[data-testid^='cert-{id}-']", "priority": "CRITICAL"}
+    ],
+    "integration_issues": [
+      {"flow": "Close modal 2", "issue": "'Correo del Responsable' is required but is not prefilled when the app's contacts/principal_contact_email are empty (contacts live only in the Empresa). Could default to the first Para recipient.", "affected_selectors": ["close-resp-email-input", "close-modal2-submit"]}
+    ],
+    "design_issues": [
+      {"screen": "Proyectos de Integración table @1920", "issues": ["Table overflows horizontally: the ACCIONES column is cut off at first, and after interaction the NOMBRE column scrolls out of view."]},
+      {"screen": "Wizard contacts", "issues": ["The Rol field (ContactRoleSelect) is a native browser <select> instead of the shadcn Select."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter421_close_recipients_reissue.py", "/app/test_reports/pytest/iter421.xml"],
+  "action_items": [
+    "CRITICAL: fix toggleCert in Integrators.jsx so it does not wipe data. Either send the full record plus the certifications patch (like appPayload.js does), or make update_integrator apply only exclude_unset keys for active projects too. Also check other partial PUT callers of /integrators/{id}.",
+    "Reissue: when cert_outdated_reason is a 'Componente y Versión' change, prefill ReissueForm and the backend defaults from componente_version.",
+    "Close modal 2: when no principal email exists, prefill closeRespEmail from the first selected Para recipient.",
+    "Optional: cascade-delete certificates and expediente docs when an integrator is deleted."
+  ],
+  "critical_code_review_comments": [
+    "routes/integrators.py update_integrator: for unlocked projects update_data = integrator.model_dump(), which includes defaults, so any partial client payload is destructive. This is the root cause of the matrix data loss.",
+    "KEY_META_LABELS 'componente_version' is compared as str(None)->'' vs the old value, so a wipe by a partial PUT can trigger mark_cert_outdated and write a spurious audit entry.",
+    "Integrators.jsx is about 2870 lines and integrators.py about 3325 lines. Both should be split."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter421_close_recipients_reissue.py"],
+  "success_rate": {"backend": "100% (14/14 pytest) for requested features; 1 critical data-loss bug found in related PUT flow", "frontend": "100% of requested flows passed; 1 critical data-loss side effect in matrix toggle"},
+  "test_credentials": "qa.integradores@megasoft.com.ve / QaIntegr2026*Ok did NOT exist in the users collection (login returned 'Credenciales inválidas'). The tester recreated it (user_id user_testqa_55e0bc27, first_name TEST_QA, role admin, cloned from rgonzalez profile, must_change_password=False) so it matches /app/memory/test_credentials.md. Note: rgonzalez currently has must_change_password=True.",
+  "seed_data_creation": "Created and then deleted by id: TEST_ empresas and integrators from pytest (int_6b83ce8d6a21, int_99c6e984caa7) and the UI wizard (int_7ff2a9f510b4 / emp_7cecfc747989, expansion int_8dce53dd1c90). Their 7 integrator_certificates and 7 expediente docs were removed. Immutable audit_trails rows remain. Emails went only to @example.com addresses. The 'Notificar Nuevo Proyecto' modal after the wizard was NOT sent. No real projects were modified (XETUX was only read).",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run pytest with: cd /app/backend && python -m pytest tests/test_iter421_close_recipients_reissue.py -p no:randomly -v (order-dependent). Implementer with a cert template: Fernando Aloisi user_3e41fd15d6d5. other_action_configs has no 'integration_project_closed' config, so the close uses _dispatch_guaranteed_only (grouped To + CC). Verify sends in the email_logs collection (to/cc) and in backend.err.log '[SMTP]'. To get a certified app in the UI: Directorio de Empresas -> company-search -> company-toggle-{emp} -> company-app-view-{iid} -> app-tab-certs. After the fix, retest that a matrix click keeps contacts/principal_contact_email/componente_version.",
+  "rca of the issue": "Matrix data loss. Reproduction: PUT /api/integrators/{id} with the toggleCert payload (only basic fields + certifications) on an active project, then GET: contacts, principal_contact_*, email, componente_version, coordinador, observations are null. Cause: update_integrator builds update_data from model_dump() (defaults None) and only limits it to sent keys when is_locked or not active. Fix: use model_dump(exclude_unset=True) for every write, or have the frontend send the full record."
+}
