@@ -563,7 +563,14 @@ async def import_apply(
     Conserva created_at original al actualizar; refresca updated_at."""
     user = await _require_admin(authorization)
     payload = await _read_payload(file)
-    return await _apply_import_payload(module, payload, user, mode=mode)
+    result = await _apply_import_payload(module, payload, user, mode=mode)
+    if module in ("clients", "brands", "economic-groups"):
+        try:
+            from services.structures_rebuild import relink_orphan_hierarchy
+            result["jerarquia_reenlazada"] = await relink_orphan_hierarchy()
+        except Exception as e:  # noqa: BLE001
+            logger.error(f"[import-apply] relink jerarquía falló: {e}")
+    return result
 
 
 # =====================================================================

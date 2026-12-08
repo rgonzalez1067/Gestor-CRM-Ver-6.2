@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend only. Tested the new 'Marcar todas/Desmarcar todas' buttons in StoresBoxesGrid in both places that use it: the Cotizaciones wizard (Nueva Implementación PYME, type VPOS (Cajas)) and /direct-projects (Proyecto Directo, default VPOS). Used RIF level with 3 RIFs: MACROTEL (6 stores) and VALENCIA TEX (7), both under brand 'El Castillo Telas', and TODOHOGAR VISTAMAR (7, 69 boxes), under 'TODOHOGAR'. All checks passed. (1) scope-stores-all-{rifId} switches all stores of only that RIF (6/6 -> 0/7 -> 7/7) and leaves the other RIFs alone. (2) The label follows the state: 'Desmarcar todas' when all are on, 'Marcar todas' when none or some are on (a partial RIF gets the MinusSquare icon), and clicking from partial marks all. (3) scope-stores-count-{rifId} updates correctly. (4) scope-brand-all-{brand} marks or unmarks every RIF in that brand only (TODOHOGAR stays unchanged when El Castillo Telas is toggled); from partial it marks all; the brand header counter updates (13 -> 0 -> 13 tienda(s)). (5) Total cajas updates: 69 -> 0 -> 69 on the TODOHOGAR RIF and brand toggles, and 69 -> 49 when one store is unchecked by hand. On Proyecto Directo the hero '69 cajas' chip also updates. (6) Individual checkboxes still work and update the RIF and brand button states. (7) In Carga global mode the buttons still work. No error elements were found. Nothing was saved.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Scope selector at MARCA level (preview data)", "issue": "Not caused by this feature. Every brand in /api/marcas shows '0 RIF' and returns an empty RIF list. Preview clients point to marca_ids that are not in db.brands (e.g. El Castillo Telas: clients use mrc_2d4d0baec56d, but the brand document is mrc_3531062871be; Restaurant Beijing is also 0). This looks like orphaned references left by the Backup Center restore or cleanup. As a result the MARCA and GRUPO levels cannot select any RIF in preview, so the brand button was tested through RIF level (gridRifs group by marca_name).", "affected_selectors": ["scope-brands-check-*", "scope-rifs"]}
+    ],
+    "design_issues": [
+      {"screen": "StoresBoxesGrid", "issues": ["Minor: a partly selected brand or RIF shows the label 'Marcar todas' with a MinusSquare icon. This is acceptable, but a tooltip such as 'x de y' could make it clearer.", "The brand testid contains spaces (scope-brand-all-El Castillo Telas). It works in quoted selectors, but slugifying it would make it more robust."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: repair the preview data where clients.marca_id points to brand_ids that do not exist in db.brands. This currently breaks MARCA/GRUPO-level scope selection in preview.",
+    "Optional: slugify the brand name in the data-testid scope-brand-all-{brand} and scope-brand-header-{brand}."
+  ],
+  "critical_code_review_comments": [
+    "StoresBoxesGrid: the brand-level button calls onPick once per RIF. This is safe because the parent uses a functional setPicked(p => ...).",
+    "Brand state uses brandStores >= totalStores. This is correct as long as picked only contains ids from the current stores.",
+    "The 'Sin marca' fallback groups all RIFs without a brand under one header with a single button. This is acceptable."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100%"},
+  "test_credentials": "qa.integradores@megasoft.com.ve does NOT exist in the preview DB (login 401). rgonzalez has must_change_password=True, so it was not used. A temporary admin test_iter420_admin@example.com was created directly in the DB and deleted at the end of the run, together with its sessions.",
+  "seed_data_creation": "Only the temporary TEST admin user, now deleted. No quotes or projects were saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use RIF level with RIFs J410573333 (cli_9bc71e5bc387), J410573422 (cli_4a8b8af61106) and J311876103 (cli_f46d67bcc1cc, 69 boxes) to get 2 brands. Flow: /quotes -> create-quote-button -> new-impl-pyme -> select-quote-type 'VPOS (Cajas)' -> scope-level-RIF -> scope-rifs-search + scope-rifs-check-{id}. For Proyecto Directo use /direct-projects. MARCA level is broken in preview because of orphaned marca_ids."
+}
