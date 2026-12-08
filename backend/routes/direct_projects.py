@@ -180,6 +180,8 @@ class DirectProjectCreate(BaseModel):
     scope_tree: list[dict] = Field(default_factory=list)
     cajas_desglose: bool = True
     patrocinador_tipo: Optional[str] = "CLIENTE"
+    sponsor_client_id: Optional[str] = None
+    sponsor_client_name: Optional[str] = None
 
     # Anexos cargados ANTES del envío a Implementación. Cada item es una
     # referencia devuelta por POST /direct-projects/upload-attachment:
@@ -342,6 +344,13 @@ async def create_direct_project(
     if (payload.patrocinador_tipo or "CLIENTE").upper() != "BANCO":
         payload.sponsor_bank_id = payload.sponsor_bank_name = None
         payload.sponsor_processor_id = payload.sponsor_processor_name = None
+        if payload.sponsor_client_id:
+            _sc = await db.clients.find_one({"client_id": payload.sponsor_client_id}, {"_id": 0, "legal_name": 1, "fantasy_name": 1})
+            if not _sc:
+                raise HTTPException(status_code=400, detail="Cliente Patrocinante no encontrado")
+            payload.sponsor_client_name = _sc.get("legal_name") or _sc.get("fantasy_name") or ""
+    else:
+        payload.sponsor_client_id = payload.sponsor_client_name = None
     if payload.is_multistore:
         if not payload.stores:
             raise HTTPException(status_code=400, detail="Multitienda activado: debe cargar al menos una sucursal")
@@ -537,7 +546,8 @@ async def create_direct_project(
         "grupo_economico_name": payload.grupo_economico_name,
         "patrocinador_tipo": (payload.patrocinador_tipo or "CLIENTE").upper(),
         "patrocinador_nombre": (payload.sponsor_bank_name if (payload.patrocinador_tipo or "").upper() == "BANCO"
-                                else (client.get("legal_name") or "")),
+                                else (payload.sponsor_client_name or client.get("legal_name") or "")),
+        "sponsor_client_id": payload.sponsor_client_id,
         # Patrocinador de Pinpads (homologado con Cotizaciones = sponsor_bank): en
         # Proyectos Directos proviene del campo "Banco del Pinpad" (pinpad_bank).
         # Es independiente del Patrocinador de la Implementación.
@@ -630,6 +640,7 @@ async def create_direct_project(
             "tipo_proyecto": "DIRECTO",
             "patrocinador_tipo": synthetic_quote["patrocinador_tipo"],
             "patrocinador_nombre": synthetic_quote["patrocinador_nombre"],
+            "sponsor_client_id": synthetic_quote.get("sponsor_client_id"),
             # Sede heredada de la ficha del usuario en sesión (seguridad de perfiles).
             "sede": sede,
             "pinpad_provider": _pp_provider or None,

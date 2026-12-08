@@ -289,6 +289,8 @@ export default function DirectProjectCreation() {
     scope_tree: [],
     cajas_desglose: true,
     patrocinador_tipo: 'CLIENTE',
+    sponsor_client_id: '',
+    sponsor_client_name: '',
     fiscal_printer_custom: false,
   };
   const [form, setForm] = useState(INITIAL_FORM);
@@ -553,6 +555,7 @@ export default function DirectProjectCreation() {
       }
     } else if (!form.client_id) errs.push('Debes seleccionar un cliente');
     if (form.patrocinador_tipo === 'BANCO' && !form.sponsor_bank_id) errs.push('Patrocinada por Banco/Ente: selecciona el Banco Patrocinante');
+    if (form.patrocinador_tipo !== 'BANCO' && !form.sponsor_client_id) errs.push('Patrocinada por Cliente: selecciona el Cliente Patrocinante');
     if (form.fiscal_printer_custom && !(form.fiscal_printer_model || '').trim()) errs.push('Escribe el modelo de la impresora fiscal');
     if (!form.quote_type) errs.push('Debes seleccionar el tipo de proyecto');
     if (!form.cantidad_cajas || form.cantidad_cajas < 1) errs.push('Cantidad de cajas debe ser >= 1');

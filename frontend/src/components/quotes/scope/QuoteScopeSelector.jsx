@@ -91,9 +91,9 @@ export const QuoteScopeSelector = ({ value, onChange, clients }) => {
     onChange({
       nivel_cotizacion: nivel || null, grupo_economico_id: nivel === 'GRUPO' ? (groupId[0] || null) : null,
       grupo_economico_name: nivel === 'GRUPO' ? (g?.name || value.grupo_economico_name || null) : null,
-      scope_tree: tree, cajas_desglose: desglose, total,
+      scope_tree: tree, cajas_desglose: desglose, total, scope_brand_ids: nivel === 'MARCA' ? brandIds : [],
     });
-  }, [nivel, groupId, rifIds, picked, boxes, desglose, storesByRif, rifItems, groups]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [nivel, groupId, brandIds, rifIds, picked, boxes, desglose, storesByRif, rifItems, groups]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const changeNivel = (n) => {
     setNivel(n); setGroupId([]); setBrandIds([]); setRifIds([]); setPicked({}); setRifInfo({});
