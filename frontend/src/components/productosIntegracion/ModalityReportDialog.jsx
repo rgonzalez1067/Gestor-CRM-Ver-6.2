@@ -2,21 +2,21 @@ import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
-import { ChevronDown, ChevronRight, FileText, Loader2, Layers, Search } from 'lucide-react';
+import { ChevronDown, ChevronRight, FileText, FileSpreadsheet, Loader2, Layers, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '../../utils/api';
 
 const slug = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-');
 
-const downloadPdf = async (modalidad, setBusy) => {
-  setBusy(modalidad || '__all');
+const downloadPdf = async (modalidad, setBusy, ext = 'pdf') => {
+  setBusy(`${modalidad || '__all'}:${ext}`);
   try {
-    const r = await api.get('/productos-integracion/reportes/modalidad/pdf', { params: modalidad ? { modalidad } : {}, responseType: 'blob' });
+    const r = await api.get(`/productos-integracion/reportes/modalidad/${ext}`, { params: modalidad ? { modalidad } : {}, responseType: 'blob' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(r.data);
-    a.download = `Certificados_por_Modalidad${modalidad ? `_${slug(modalidad)}` : ''}.pdf`;
+    a.download = `Certificados_por_Modalidad${modalidad ? `_${slug(modalidad)}` : ''}.${ext}`;
     a.click();
-  } catch { toast.error('Error al generar el PDF'); }
+  } catch { toast.error(`Error al generar el ${ext === 'xlsx' ? 'Excel' : 'PDF'}`); }
   finally { setBusy(null); }
 };
 
@@ -31,8 +31,11 @@ const GroupRow = ({ g, open, onToggle, busy, setBusy, q }) => {
           <span className="font-semibold text-slate-800 text-sm">{g.modalidad}</span>
           <span className="text-xs text-slate-500">{g.integradores} integrador(es) · {g.total} aplicativo(s)</span>
         </button>
+        <Button size="sm" variant="outline" className="h-7 text-xs" disabled={!!busy} onClick={() => downloadPdf(g.modalidad, setBusy, 'xlsx')} data-testid={`modality-xlsx-${slug(g.modalidad)}`}>
+          {busy === `${g.modalidad}:xlsx` ? <Loader2 size={12} className="mr-1 animate-spin" /> : <FileSpreadsheet size={12} className="mr-1 text-emerald-600" />}Excel
+        </Button>
         <Button size="sm" variant="outline" className="h-7 text-xs" disabled={!!busy} onClick={() => downloadPdf(g.modalidad, setBusy)} data-testid={`modality-pdf-${slug(g.modalidad)}`}>
-          {busy === g.modalidad ? <Loader2 size={12} className="mr-1 animate-spin" /> : <FileText size={12} className="mr-1 text-red-600" />}PDF
+          {busy === `${g.modalidad}:pdf` ? <Loader2 size={12} className="mr-1 animate-spin" /> : <FileText size={12} className="mr-1 text-red-600" />}PDF
         </Button>
       </div>
       {(open || q) && (
@@ -80,8 +83,11 @@ export const ModalityReportDialog = ({ open, onOpenChange }) => {
             <Input className="pl-8 h-8 text-sm" placeholder="Buscar integrador o aplicativo" value={q} onChange={e => setQ(e.target.value)} data-testid="modality-report-search" />
           </div>
           <span className="text-xs text-slate-500" data-testid="modality-report-total">{total} aplicativo(s) certificados</span>
+          <Button size="sm" variant="outline" className="h-8 text-xs" disabled={!!busy || !groups?.length} onClick={() => downloadPdf(null, setBusy, 'xlsx')} data-testid="modality-report-xlsx-all">
+            {busy === '__all:xlsx' ? <Loader2 size={12} className="mr-1 animate-spin" /> : <FileSpreadsheet size={12} className="mr-1 text-emerald-600" />}Excel completo
+          </Button>
           <Button size="sm" variant="outline" className="h-8 text-xs" disabled={!!busy || !groups?.length} onClick={() => downloadPdf(null, setBusy)} data-testid="modality-report-pdf-all">
-            {busy === '__all' ? <Loader2 size={12} className="mr-1 animate-spin" /> : <FileText size={12} className="mr-1 text-red-600" />}PDF completo
+            {busy === '__all:pdf' ? <Loader2 size={12} className="mr-1 animate-spin" /> : <FileText size={12} className="mr-1 text-red-600" />}PDF completo
           </Button>
         </div>
         {!groups ? <div className="py-10 flex justify-center"><Loader2 className="animate-spin text-slate-400" /></div> : (

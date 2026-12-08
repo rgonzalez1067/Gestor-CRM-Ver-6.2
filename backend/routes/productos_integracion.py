@@ -193,24 +193,41 @@ async def productos_certificados(producto_id: str, authorization: Optional[str] 
     return await _apps_with_product(producto_id)
 
 
-@router.get("/productos-integracion/{producto_id}/certificados/pdf")
-async def productos_certificados_pdf(producto_id: str, authorization: Optional[str] = Header(None)):
-    from fastapi.responses import StreamingResponse
-    from services.pdf_report import build_corporate_pdf
-    await _require_admin(authorization, "read")
+async def _product_report(producto_id: str):
     prod = await db.productos_integracion.find_one({"producto_id": producto_id}, {"_id": 0, "nombre": 1, "codigo": 1})
     if not prod:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
     apps = await _apps_with_product(producto_id)
     rows = [[i + 1, a.get("name") or "", a.get("app_name") or "", a.get("integration_type") or "", a.get("implementador") or "", a.get("integrator_status") or ""]
             for i, a in enumerate(apps)]
-    buf = build_corporate_pdf(
-        f"Integradores con «{prod['nombre']}» Certificado ({len(apps)})",
-        ["#", "Integrador", "Aplicativo", "Tipo de Integración", "Implementador", "Estatus"], rows,
-        col_ratios=[0.05, 0.3, 0.22, 0.13, 0.17, 0.13])
-    fname = f"Certificados_{prod['codigo']}_{datetime.now(timezone.utc).strftime('%Y%m%d')}.pdf"
-    return StreamingResponse(buf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{fname}"'})
+    return (f"Integradores con «{prod['nombre']}» Certificado ({len(apps)})",
+            ["#", "Integrador", "Aplicativo", "Tipo de Integración", "Implementador", "Estatus"], rows,
+            [0.05, 0.3, 0.22, 0.13, 0.17, 0.13], f"Certificados_{prod['codigo']}_{datetime.now(timezone.utc).strftime('%Y%m%d')}", False)
 
+
+def _report_response(rep, kind: str):
+    from fastapi.responses import StreamingResponse
+    from services.pdf_report import build_corporate_pdf, build_corporate_xlsx
+    title, headers, rows, ratios, fname, landscape = rep
+    if kind == "xlsx":
+        buf = build_corporate_xlsx(title, headers, rows, col_ratios=ratios, sheet_name="Certificados")
+        media, ext = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"
+    else:
+        buf = build_corporate_pdf(title, headers, rows, col_ratios=ratios, force_landscape=landscape or None)
+        media, ext = "application/pdf", "pdf"
+    return StreamingResponse(buf, media_type=media, headers={"Content-Disposition": f'attachment; filename="{fname}.{ext}"'})
+
+
+@router.get("/productos-integracion/{producto_id}/certificados/pdf")
+async def productos_certificados_pdf(producto_id: str, authorization: Optional[str] = Header(None)):
+    await _require_admin(authorization, "read")
+    return _report_response(await _product_report(producto_id), "pdf")
+
+
+@router.get("/productos-integracion/{producto_id}/certificados/xlsx")
+async def productos_certificados_xlsx(producto_id: str, authorization: Optional[str] = Header(None)):
+    await _require_admin(authorization, "read")
+    return _report_response(await _product_report(producto_id), "xlsx")
 
 # ── Reporte: Integradores certificados por Modalidad de Integración ─────────
 async def _certified_by_modality(modalidad: Optional[str] = None) -> list:
@@ -242,11 +259,7 @@ async def report_certified_by_modality(authorization: Optional[str] = Header(Non
     return await _certified_by_modality()
 
 
-@router.get("/productos-integracion/reportes/modalidad/pdf")
-async def report_certified_by_modality_pdf(modalidad: Optional[str] = None, authorization: Optional[str] = Header(None)):
-    from fastapi.responses import StreamingResponse
-    from services.pdf_report import build_corporate_pdf
-    await _require_admin(authorization, "read")
+async def _modality_report(modalidad: Optional[str]):
     groups = await _certified_by_modality(modalidad)
     rows, n = [], 0
     for g in groups:
@@ -256,7 +269,17 @@ async def report_certified_by_modality_pdf(modalidad: Optional[str] = None, auth
                          ", ".join(a["productos"]) or "—", a.get("implementador") or ""])
     title = (f"Integradores Certificados — Modalidad «{modalidad}» ({n})" if modalidad
              else f"Integradores Certificados por Modalidad de Integración ({n})")
-    buf = build_corporate_pdf(title, ["#", "Modalidad", "Integrador", "Aplicativo", "Tipo", "Medios de Pago Certificados", "Implementador"],
-                              rows, col_ratios=[0.04, 0.15, 0.18, 0.15, 0.08, 0.28, 0.12], force_landscape=True)
-    fname = f"Certificados_por_Modalidad_{datetime.now(timezone.utc).strftime('%Y%m%d')}.pdf"
-    return StreamingResponse(buf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{fname}"'})
+    return (title, ["#", "Modalidad", "Integrador", "Aplicativo", "Tipo", "Medios de Pago Certificados", "Implementador"], rows,
+            [0.04, 0.15, 0.18, 0.15, 0.08, 0.28, 0.12], f"Certificados_por_Modalidad_{datetime.now(timezone.utc).strftime('%Y%m%d')}", True)
+
+
+@router.get("/productos-integracion/reportes/modalidad/pdf")
+async def report_certified_by_modality_pdf(modalidad: Optional[str] = None, authorization: Optional[str] = Header(None)):
+    await _require_admin(authorization, "read")
+    return _report_response(await _modality_report(modalidad), "pdf")
+
+
+@router.get("/productos-integracion/reportes/modalidad/xlsx")
+async def report_certified_by_modality_xlsx(modalidad: Optional[str] = None, authorization: Optional[str] = Header(None)):
+    await _require_admin(authorization, "read")
+    return _report_response(await _modality_report(modalidad), "xlsx")

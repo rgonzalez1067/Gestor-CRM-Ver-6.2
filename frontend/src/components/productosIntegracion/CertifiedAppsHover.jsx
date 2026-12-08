@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '../ui/hover-card';
 import { Button } from '../ui/button';
-import { FileText, Loader2 } from 'lucide-react';
+import { FileText, FileSpreadsheet, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '../../utils/api';
 
@@ -12,15 +12,15 @@ export const CertifiedAppsHover = ({ producto }) => {
     if (!open || apps) return;
     api.get(`/productos-integracion/${producto.producto_id}/certificados`).then((r) => setApps(r.data)).catch(() => setApps([]));
   };
-  const pdf = async () => {
-    setDownloading(true);
+  const download = async (ext) => {
+    setDownloading(ext);
     try {
-      const r = await api.get(`/productos-integracion/${producto.producto_id}/certificados/pdf`, { responseType: 'blob' });
+      const r = await api.get(`/productos-integracion/${producto.producto_id}/certificados/${ext}`, { responseType: 'blob' });
       const url = URL.createObjectURL(r.data);
       const a = document.createElement('a');
-      a.href = url; a.download = `Certificados_${producto.codigo}.pdf`; a.click();
+      a.href = url; a.download = `Certificados_${producto.codigo}.${ext}`; a.click();
       URL.revokeObjectURL(url);
-    } catch { toast.error('Error al generar el PDF'); }
+    } catch { toast.error(`Error al generar el ${ext === 'xlsx' ? 'Excel' : 'PDF'}`); }
     finally { setDownloading(false); }
   };
 
@@ -33,9 +33,14 @@ export const CertifiedAppsHover = ({ producto }) => {
       <HoverCardContent align="center" className="w-[420px] p-0 text-left" data-testid={`producto-certificados-hover-${producto.producto_id}`}>
         <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-100">
           <p className="text-xs font-semibold text-slate-700 truncate">{producto.nombre} — {producto.certificados} certificado(s)</p>
-          <Button size="sm" variant="outline" className="h-7 text-xs shrink-0" disabled={downloading} onClick={pdf} data-testid={`producto-certificados-pdf-${producto.producto_id}`}>
-            {downloading ? <Loader2 size={12} className="mr-1 animate-spin" /> : <FileText size={12} className="mr-1 text-red-600" />}PDF
-          </Button>
+          <div className="flex gap-1 shrink-0">
+            <Button size="sm" variant="outline" className="h-7 text-xs" disabled={!!downloading} onClick={() => download('xlsx')} data-testid={`producto-certificados-xlsx-${producto.producto_id}`}>
+              {downloading === 'xlsx' ? <Loader2 size={12} className="mr-1 animate-spin" /> : <FileSpreadsheet size={12} className="mr-1 text-emerald-600" />}Excel
+            </Button>
+            <Button size="sm" variant="outline" className="h-7 text-xs" disabled={!!downloading} onClick={() => download('pdf')} data-testid={`producto-certificados-pdf-${producto.producto_id}`}>
+              {downloading === 'pdf' ? <Loader2 size={12} className="mr-1 animate-spin" /> : <FileText size={12} className="mr-1 text-red-600" />}PDF
+            </Button>
+          </div>
         </div>
         <div className="max-h-72 overflow-y-auto">
           {!apps ? <div className="py-6 flex justify-center"><Loader2 size={16} className="animate-spin text-slate-400" /></div> : (

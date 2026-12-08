@@ -165,3 +165,48 @@ def build_csv(headers: list, rows: list) -> io.BytesIO:
     output = io.BytesIO(text.getvalue().encode("utf-8-sig"))
     output.seek(0)
     return output
+
+
+def build_corporate_xlsx(title: str, headers: list, rows: list, col_ratios: list = None, sheet_name: str = "Reporte") -> io.BytesIO:
+    """Excel con el mismo formato del PDF corporativo: título, fecha, encabezado de color, bordes y anchos proporcionales."""
+    from datetime import datetime, timezone
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.utils import get_column_letter
+    wb = Workbook()
+    ws = wb.active
+    ws.title = (sheet_name or "Reporte")[:31]
+    n = len(headers)
+    thin = Side(style="thin", color="CBD5E1")
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=n)
+    ws.cell(1, 1, title).font = Font(bold=True, size=14, color="00447C")
+    ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=n)
+    ws.cell(2, 1, f"Megasoft Computación · Generado: {datetime.now(timezone.utc).strftime('%d/%m/%Y %H:%M')} UTC · {len(rows)} registro(s)").font = Font(size=9, color="64748B")
+    for c, h in enumerate(headers, 1):
+        cell = ws.cell(4, c, h)
+        cell.font = Font(bold=True, color="FFFFFF", size=10)
+        cell.fill = PatternFill("solid", fgColor="00447C")
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        cell.border = border
+    zebra = PatternFill("solid", fgColor="F1F5F9")
+    for r, row in enumerate(rows, 5):
+        for c, v in enumerate(row, 1):
+            cell = ws.cell(r, c, v)
+            cell.alignment = Alignment(vertical="top", wrap_text=True)
+            cell.border = border
+            cell.font = Font(size=9)
+            if (r - 5) % 2:
+                cell.fill = zebra
+    ratios = col_ratios or [1 / n] * n
+    for c, ratio in enumerate(ratios, 1):
+        ws.column_dimensions[get_column_letter(c)].width = max(6, round(ratio * 160))
+    ws.freeze_panes = "A5"
+    ws.auto_filter.ref = f"A4:{get_column_letter(n)}{max(4, len(rows) + 4)}"
+    ws.print_options.horizontalCentered = True
+    ws.page_setup.orientation = "landscape"
+    ws.page_setup.fitToWidth = 1
+    out = io.BytesIO()
+    wb.save(out)
+    out.seek(0)
+    return out
