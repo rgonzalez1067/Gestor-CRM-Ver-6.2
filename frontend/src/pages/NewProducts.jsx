@@ -687,7 +687,7 @@ export const NewProducts = () => {
                     const res = await api.delete('/new-products/maintenance/promoted');
                     toast.success(res.data.message || 'Limpieza completada');
                     setPurgePromotedOpen(false);
-                    fetchProducts();
+                    fetchData();
                   } catch (err) {
                     toast.error(err.response?.data?.detail || 'Error en mantenimiento');
                   } finally {

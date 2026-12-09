@@ -272,34 +272,66 @@ async def effective_contacts(client: dict) -> list:
     return [c for c in contacts if c.get("effective")]
 
 
+LEVEL_RANK = {"grupo": 1, "marca": 2, "principal": 3, "local": 4}
+LEVEL_TAGS = {"grupo": "Grupo", "marca": "Marca", "principal": "RIF", "local": "Tienda"}
+
+
+def _person_key(c: dict) -> str:
+    """Llave de contacto único: email normalizado; si no hay, nombre + dígitos del teléfono."""
+    email = (c.get("email") or "").strip().lower()
+    if email:
+        return f"e:{email}"
+    name = " ".join((c.get("full_name") or f"{c.get('first_name', '')} {c.get('last_name', '')}").lower().split())
+    phone = "".join(ch for ch in str(c.get("phone") or "") if ch.isdigit())
+    return f"n:{name}|{phone}" if name or phone else ""
+
+
+def scope_client_ids(doc: dict) -> list:
+    """Todos los RIF/sucursales de un proyecto o cotización multi-entidad (rifs, scope_tree, stores, multirif)."""
+    ids = [r.get("client_id") for r in (doc.get("rifs") or [])]
+    ids += [r.get("client_id") for r in (doc.get("multirif_distribution") or [])]
+    for r in (doc.get("scope_tree") or []):
+        ids.append(r.get("client_id"))
+        ids += [st.get("client_id") for st in (r.get("stores") or [])]
+    ids += [st.get("client_id") for st in (doc.get("stores") or []) if isinstance(st, dict)]
+    return [i for i in dict.fromkeys(ids) if i]
+
+
 async def implementation_contacts(clients: list) -> list:
-    """Contactos con tag 'implementacion' en TODOS los niveles (Sucursal, RIF, Marca, Grupo)
-    de los clientes dados, identificando el nivel de procedencia. Sin duplicados."""
-    out, seen = [], set()
-    order = {"grupo": 0, "marca": 1, "principal": 2, "local": 3}
+    """Contactos con tag 'implementacion' (o sin perfilar) de todos los niveles de los clientes dados.
+    Deduplicados por persona (email / nombre+teléfono); si aparece en varios niveles prevalece el de
+    MAYOR rango: Grupo > Marca > RIF > Tienda."""
+    best: dict = {}
+    seen_docs = set()
     for client in clients:
         if not client:
             continue
         for scope, doc, name in await lineage(client):
+            dk = (scope, doc.get("client_id") or doc.get("brand_id") or doc.get("group_id"))
+            if dk in seen_docs:
+                continue
+            seen_docs.add(dk)
             for c in (doc.get("contacts") or []):
                 purposes = c.get("purposes") or []
-                # Sin tags = contacto aún no perfilado → válido para todos los módulos.
                 if purposes and "implementacion" not in purposes:
                     continue
-                key = (scope, doc.get("client_id") or doc.get("brand_id") or doc.get("group_id"),
-                       c.get("contact_id") or (c.get("email") or "").lower() or c.get("full_name"))
-                if key in seen:
+                key = _person_key(c)
+                if not key:
                     continue
-                seen.add(key)
-                out.append({**c, "scope": scope, "level_label": LEVEL_LABELS[scope], "level_name": name})
-    out.sort(key=lambda c: (order[c["scope"]], c.get("level_name") or ""))
+                row = {**c, "scope": scope, "level_label": LEVEL_LABELS[scope], "level_tag": LEVEL_TAGS[scope],
+                       "level_rank": LEVEL_RANK[scope], "level_name": name}
+                cur = best.get(key)
+                if cur is None or row["level_rank"] < cur["level_rank"]:
+                    best[key] = row
+    out = list(best.values())
+    out.sort(key=lambda c: (c["level_rank"], (c.get("level_name") or "").lower(), (c.get("full_name") or "").lower()))
     return out
 
 
 async def implementation_contacts_for(main_client: dict, extra_client_ids=None) -> list:
     """Igual que implementation_contacts, sumando los RIF/sucursales adicionales del proyecto/cotización."""
     ids = [i for i in dict.fromkeys(extra_client_ids or []) if i and i != (main_client or {}).get("client_id")]
-    extra = await db.clients.find({"client_id": {"$in": ids}}, {"_id": 0}).to_list(500) if ids else []
+    extra = await db.clients.find({"client_id": {"$in": ids}}, {"_id": 0}).to_list(2000) if ids else []
     return await implementation_contacts([main_client] + extra)
 
 

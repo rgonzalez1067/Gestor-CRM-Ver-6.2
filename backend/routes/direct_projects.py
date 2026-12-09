@@ -710,8 +710,8 @@ async def create_direct_project(
     synthetic_quote_for_pdf["quote_number"] = prd_number
     # Fecha de emisión CONGELADA = fecha de creación del proyecto.
     synthetic_quote_for_pdf["ficha_emission_date"] = project.get("created_at") or now_iso
-    from services.client_hierarchy import implementation_contacts_for
-    contacts = await implementation_contacts_for(client)
+    from services.client_hierarchy import implementation_contacts_for, scope_client_ids
+    contacts = await implementation_contacts_for(client, scope_client_ids({**synthetic_quote, **project}))
     try:
         pdf_bytes = generate_implementation_pdf(
             synthetic_quote_for_pdf, client, contacts, branch_details,

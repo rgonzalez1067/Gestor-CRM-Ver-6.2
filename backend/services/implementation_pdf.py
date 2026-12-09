@@ -614,7 +614,7 @@ def generate_implementation_pdf(quote: dict, client: dict, contacts: list, branc
 
     # ==================== 7. DIRECTORIO DE CONTACTOS ====================
     next_letter2 = chr(ord(next_letter) + 1)
-    elements.append(_section_banner(f"{next_letter2}. DIRECTORIO DE CONTACTOS", styles))
+    elements.append(_section_banner(f"{next_letter2}. DIRECTORIO DE CONTACTOS (Consolidado por Mayor Rango)", styles))
     elements.append(Spacer(1, 6))
 
     contact_header = [
@@ -629,7 +629,9 @@ def generate_implementation_pdf(quote: dict, client: dict, contacts: list, branc
     if contacts:
         for c in contacts:
             name = c.get('full_name') or f"{c.get('first_name') or ''} {c.get('last_name') or ''}".strip() or 'NO_APLICA'
-            level = f"<b>{c.get('level_label', '')}</b><br/>{c.get('level_name') or ''}" if c.get('level_label') else '-'
+            _tag = c.get('level_tag') or c.get('level_label')
+            _clr = {'grupo': '#6D28D9', 'marca': '#B45309', 'principal': '#0369A1', 'local': '#047857'}.get(c.get('scope'), '#334155')
+            level = (f"<font color='{_clr}'><b>[ {_tag} ]</b></font><br/>{c.get('level_name') or ''}") if _tag else '-'
             contact_data.append([
                 Paragraph(level, styles['SmallText']),
                 Paragraph(str(name), styles['SmallText']),
