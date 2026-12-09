@@ -1362,7 +1362,7 @@ async def suspend_integrator_project(integrator_id: str, body: Optional[dict] = 
     'Otra Acción' de suspensión."""
     current_user = await get_current_user(authorization)
     role = (current_user or {}).get("role", "")
-    if role not in ("admin", "implementador", "coordinador", "gestor"):
+    if role != "admin" and "integradores:suspender_proyecto" not in ((current_user or {}).get("special_permissions") or []):
         raise HTTPException(status_code=403, detail="No tiene permisos para suspender proyectos")
 
     existing = await db.integrators.find_one({"integrator_id": integrator_id})
@@ -1423,7 +1423,7 @@ async def reactivate_integrator_project(integrator_id: str, authorization: Optio
     reactivación."""
     current_user = await get_current_user(authorization)
     role = (current_user or {}).get("role", "")
-    if role not in ("admin", "implementador", "coordinador", "gestor"):
+    if role != "admin" and "integradores:suspender_proyecto" not in ((current_user or {}).get("special_permissions") or []):
         raise HTTPException(status_code=403, detail="No tiene permisos para reactivar proyectos")
 
     existing = await db.integrators.find_one({"integrator_id": integrator_id})

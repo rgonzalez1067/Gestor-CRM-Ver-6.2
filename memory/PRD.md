@@ -5115,3 +5115,4 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 - Proyectos de Integración rediseñado: tab 'Directorio de Integradores'; excluye Certificados; sin CertFilter/Solo Proyectos/KPI Certificados; KPIs con iconos; filtro chips Tipo de Proyecto; sin columnas Categoría/Cert.; Acciones a la izquierda (sticky); Matriz en ProjectMatrixDialog (AppMatrixTab startEditing, Confirmar Cambios, S→P, R→C); audit MATRIZ_PRODUCTOS_ACTUALIZADA.
 - Fix: Suspendidos visibles en Proyectos de Integración (KPI y reactivar); Estatus sin opción Certificado; conteos de chips incluyen suspendidos.
 - Fix (Dic 2026): textos y validaciones de contraseña homologados a mínimo 12 caracteres (ResetPassword, Auth, UserManagement, models).
+- Feature (Dic 2026): permiso especial integradores:suspender_proyecto (Suspender/Reactivar Proyectos de Integración); sin él solo Admin.

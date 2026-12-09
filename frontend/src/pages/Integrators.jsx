@@ -2012,10 +2012,10 @@ export const Integrators = () => {
                             {(isAdmin || hasSpecial('integradores:cerrar_proyecto')) && intg.integrator_status !== 'Cerrado' && (
                               <Button size="sm" variant="ghost" onClick={() => handleCloseProject(intg)} className="text-slate-500 hover:bg-slate-200 h-7 w-7 p-0" data-testid={`close-project-${intg.integrator_id}`} title="Cerrar Proyecto"><Lock size={13} /></Button>
                             )}
-                            {canEdit && intg.integrator_status !== 'Cerrado' && intg.integrator_status !== 'Suspendido' && (
+                            {(isAdmin || hasSpecial('integradores:suspender_proyecto')) && intg.integrator_status !== 'Cerrado' && intg.integrator_status !== 'Suspendido' && (
                               <Button size="sm" variant="ghost" onClick={() => handleSuspendProject(intg.integrator_id)} className="text-amber-500 hover:bg-amber-50 h-7 w-7 p-0" data-testid={`suspend-project-${intg.integrator_id}`} title="Suspender Proyecto"><PauseCircle size={13} /></Button>
                             )}
-                            {canEdit && intg.integrator_status === 'Suspendido' && (
+                            {(isAdmin || hasSpecial('integradores:suspender_proyecto')) && intg.integrator_status === 'Suspendido' && (
                               <Button size="sm" variant="ghost" onClick={() => handleReactivateProject(intg.integrator_id)} className="text-green-600 hover:bg-green-50 h-7 w-7 p-0" data-testid={`reactivate-project-${intg.integrator_id}`} title="Reactivar Proyecto"><PlayCircle size={13} /></Button>
                             )}
                             {canEdit && <Button size="sm" variant="ghost" onClick={() => handleDelete(intg.integrator_id)} className="text-red-500 hover:bg-red-50 h-7 w-7 p-0" data-testid={`delete-${intg.integrator_id}`}><Trash2 size={13} /></Button>}

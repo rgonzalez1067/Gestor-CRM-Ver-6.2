@@ -365,6 +365,10 @@ async def rbac_middleware(request: Request, call_next):
             and "integradores:cerrar_proyecto" in special_perms):
         logging.info(f"RBAC override: user={user.get('email')} special_permission=integradores:cerrar_proyecto")
         return await call_next(request)
+    if (method == "POST" and (path.endswith("/suspend") or path.endswith("/reactivate"))
+            and target_module == "integradores"
+            and "integradores:suspender_proyecto" in special_perms):
+        return await call_next(request)
 
     # Función especial: Indicador de Cobro Recurrente ($) en Proyectos — override
     # path-específico. Ventas puede alternar el estado SIN permiso de edición del

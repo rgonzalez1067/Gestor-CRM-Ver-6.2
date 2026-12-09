@@ -137,3 +137,6 @@ Muchos tests antiguos de /app/backend/tests usan "Mega2026*" y bloquean a rgonza
 
 ## 2026-11-30 — PREVIEW LIMPIADO para simulacro de restauración
 - Solo queda rgonzalez@megasoft.com.ve (admin). qa.integradores@megasoft.com.ve y demás usuarios ELIMINADOS. Tras restaurar desde Docker la clave será la del Docker.
+
+## QA — Permiso Suspender/Reactivar (Dic 2026)
+- qa.suspender@megasoft.com.ve / QaSuspend2026*Ok (role user, clon de kherrera). Usado para probar `integradores:suspender_proyecto` (actualmente sin permisos especiales).
