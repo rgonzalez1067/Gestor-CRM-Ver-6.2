@@ -1,0 +1,33 @@
+{
+  "summary": "Tested the redesigned 'Proyectos de Integración' view (Integradores) as qa.integradores (admin), backend and UI. All requested items pass. Tab label is 'Directorio de Integradores'. The projects table has 'Acciones' as its first, sticky column, and there are no Categoría or Cert. columns. toggle-show-all, filter-certificate, filter-scope and the Certificados KPI are gone, and the 4 KPIs (total, running, no-impl, suspended) are shown. No Certificado rows appear. The Tipo de Proyecto chips filter correctly: Ampliación 15, Nuevo Integrador 76, Nuevo Componente 26, Ambiente de Prueba 0, Todos 117; tags match and the KPIs update. Matrix dialog (detail-{id}): opens directly in edit mode, the save button reads '✔ Confirmar Cambios' and is disabled until something changes, S goes to P and R goes to C. Closing with Cancel, Esc or X throws the draft away (reopening and the API both show the original values). Confirm saves the change (checked with GET), closes the dialog, shows a toast and writes an audit_trails row with accion MATRIZ_PRODUCTOS_ACTUALIZADA and the antes/despues diff. componente_version, contacts, status and scope were kept. All action buttons are present (detail, timeline, bitacora, notify, edit, close-project, suspend/reactivate, delete). Found 1 functional bug: suspended projects can never be seen in this view.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Integrators.jsx filteredIntegrators (L1107-1110)", "issue": "The 'Ver todos' toggle was removed, but showAll is still used in the filter and can no longer become true. As a result (a) Suspendido projects are always filtered out, so the kpi-suspended KPI is always 0. Real case: 1 suspended expansion project exists and is not shown. (b) Choosing Estatus=Suspendido gives 0 rows. (c) reactivate-project-{id} can never be reached from this view. Fix: remove the showAll checks (keep the CLASSIFIED_SCOPES check) and either show Suspendido rows or drop that KPI.", "selector": "[data-testid=kpi-suspended], [data-testid=filter-status]", "priority": "MEDIUM"},
+      {"component": "filter-status options", "issue": "INTEGRATOR_STATUSES still includes 'Certificado' in the Estatus filter. Picking it always returns 0 rows, because certified projects are excluded from this view. Remove the option.", "selector": "[data-testid=filter-status]", "priority": "LOW"},
+      {"component": "Tipo de Proyecto chip counts (L1916)", "issue": "The chip counts leave out Suspendido projects, while the KPI is meant to count them. These become inconsistent once the suspended rows are shown again.", "selector": "[data-testid^=filter-project-type-]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Proyectos de Integración table", "issues": ["The 8 action icons wrap onto 2 lines (the delete icon drops below), which makes every row taller. Widen the Acciones col (15%) or use nowrap.", "The sticky Acciones cell uses bg-white, which hides the scope row tint (orange/blue/green) in the first column.", "The 'Limpiar' button stays visible even with no filters active: filterScope 'all' (and the 'all' values set by Limpiar) count as truthy.", "The last column (Últ. Contacto) is off-screen at 1920px with the sidebar open, so you have to scroll sideways."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter424_projects_view_matrix.py", "/app/test_reports/pytest/iter424.xml"],
+  "action_items": [
+    "MEDIUM: Remove the leftover showAll gating in filteredIntegrators so Suspendido projects show up in Proyectos de Integración. Today kpi-suspended is always 0 and reactivate cannot be reached.",
+    "LOW: Remove 'Certificado' from the Estatus filter options in the projects view.",
+    "LOW: Stop the actions cell from wrapping, and keep the row tint on the sticky actions cell."
+  ],
+  "critical_code_review_comments": [
+    "ProjectMatrixDialog always passes locked={false}, so no change reason is ever asked for. That is fine for in-progress projects, but if suspended or closed rows become visible, the backend enforce_lock may reject a save without a reason and the user cannot type one. Pass locked={isLockedApp(app)}.",
+    "Matrix confirm sends the full buildPayload, and contacts with no name are dropped (the filter in buildPayload). This is a side effect of a matrix-only save. The backend now writes only the keys that were sent, which is good.",
+    "In the projects view, with an expansion project, a P cell cycles P→S→P (toggleRequest), so a P cannot be moved to C from this modal. Confirm this is intended.",
+    "Integrators.jsx is 2837 lines and routes/integrators.py is 3374 lines. Both should be split."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter424_projects_view_matrix.py"],
+  "success_rate": {"backend": "100% (2/2)", "frontend": "95% (all requested checks pass; 1 medium bug on suspended visibility)"},
+  "seed_data_creation": "Inserted the TEST integrators intg_TEST_<hex> (pytest) and intg_TEST_ui424 (UI) directly in Mongo and deleted both afterwards. Their audit_trails rows (MATRIZ_PRODUCTOS_ACTUALIZADA, registro_id intg_TEST_*) were left in place because the table is meant to be immutable. No real project was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login via the UI form (localStorage token alone redirects to the Dashboard). Route /integrators; click integrators-view-projects. Product ids look like prod_tdd_tdc, prod_c2p, prod_biopago. Current data: 117 in-progress scoped projects, plus 1 Suspendido expansion that is hidden by the showAll leftover. For a matrix test, insert a TEST integrator with project_scope=expansion and status 'En proceso' in Mongo to avoid wizard emails."
+}

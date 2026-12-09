@@ -1107,7 +1107,6 @@ export const Integrators = () => {
     if (!showAll && !CLASSIFIED_SCOPES.includes(intg.project_scope)) return false;
     // Los proyectos Suspendidos salen de la vista ordinaria de proyectos activos
     // (siguen visibles con "Ver Todos" / filtro de estatus = Tabla de Integradores).
-    if (!showAll && intg.integrator_status === 'Suspendido') return false;
     // Proyectos de Integración = solo en curso: los certificados viven en el Directorio de Integradores.
     if (intg.integrator_status === 'Certificado') return false;
     if (filterIntType && filterIntType !== 'all' && intg.integration_type !== filterIntType) return false;
@@ -1872,7 +1871,7 @@ export const Integrators = () => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Todos</SelectItem>
-                  {INTEGRATOR_STATUSES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                  {INTEGRATOR_STATUSES.filter(s => s !== 'Certificado').map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                 </SelectContent>
               </Select>
               <Select value={filterType} onValueChange={setFilterType}>
@@ -1913,7 +1912,7 @@ export const Integrators = () => {
               <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mr-1">Tipo de Proyecto</span>
               {[['all', 'Todos', 'bg-slate-700'], ['expansion', 'Ampliación', 'bg-orange-500'], ['new', 'Nuevo Integrador', 'bg-blue-600'], ['component', 'Nuevo Componente', 'bg-emerald-600'], ['test_environment', 'Ambiente de Prueba', 'bg-purple-600']].map(([k, l, c]) => {
                 const on = (filterScope || 'all') === k;
-                const n = k === 'all' ? null : integrators.filter(i => i.project_scope === k && i.integrator_status !== 'Certificado' && i.integrator_status !== 'Suspendido').length;
+                const n = k === 'all' ? null : integrators.filter(i => i.project_scope === k && i.integrator_status !== 'Certificado').length;
                 return (
                   <button key={k} type="button" onClick={() => setFilterScope(k)} data-testid={`filter-project-type-${k}`}
                     className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${on ? `${c} text-white border-transparent shadow-sm` : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'}`}>
