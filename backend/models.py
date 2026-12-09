@@ -1116,7 +1116,7 @@ class UserRegister(BaseModel):
     last_name: str = Field(..., min_length=2, max_length=50)
     cedula: Optional[str] = Field(default=None, min_length=6, max_length=15)  # Cédula de identidad (opcional)
     email: EmailStr
-    password: str = Field(..., min_length=8)  # Mínimo 8 caracteres
+    password: str = Field(..., min_length=12)
     phone: Optional[str] = None  # Teléfono
     cargo: Optional[str] = None  # Cargo/Función
     departamento: Optional[str] = None  # Departamento
@@ -1161,7 +1161,7 @@ class ForgotPasswordRequest(BaseModel):
 class ResetPasswordRequest(BaseModel):
     """Restablecimiento de contraseña con token"""
     token: str
-    new_password: str = Field(..., min_length=8)
+    new_password: str = Field(..., min_length=12)
 
 class ChangePasswordRequest(BaseModel):
     """Cambio de contraseña self-service (usuario autenticado)"""

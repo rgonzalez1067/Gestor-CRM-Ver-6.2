@@ -165,8 +165,8 @@ export const UserManagement = () => {
       toast.error('Contraseña es requerida para nuevos usuarios');
       return;
     }
-    if (!editingUser && formData.password.length < 8) {
-      toast.error('La contraseña debe tener al menos 8 caracteres');
+    if (!editingUser && formData.password.length < 12) {
+      toast.error('La contraseña debe tener al menos 12 caracteres');
       return;
     }
 
@@ -720,7 +720,7 @@ export const UserManagement = () => {
                     type="password"
                     value={formData.password}
                     onChange={(e) => setFormData({...formData, password: e.target.value})}
-                    placeholder="Mínimo 8 caracteres"
+                    placeholder="Mínimo 12 caracteres"
                     data-testid="input-password"
                   />
                 </div>

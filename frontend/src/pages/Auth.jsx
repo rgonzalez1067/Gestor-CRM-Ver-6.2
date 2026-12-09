@@ -97,8 +97,8 @@ export const Auth = () => {
     // Contraseña
     if (!formData.password) {
       newErrors.password = 'La contraseña es requerida';
-    } else if (formData.password.length < 8) {
-      newErrors.password = 'Mínimo 8 caracteres';
+    } else if (formData.password.length < 12) {
+      newErrors.password = 'Mínimo 12 caracteres';
     }
     
     setErrors(newErrors);
@@ -451,7 +451,7 @@ export const Auth = () => {
                   id="password"
                   name="password"
                   type={showPassword ? 'text' : 'password'}
-                  placeholder={mode === 'register' ? 'Mínimo 8 caracteres' : '••••••••'}
+                  placeholder={mode === 'register' ? 'Mínimo 12 caracteres' : '••••••••'}
                   value={formData.password}
                   onChange={handleChange}
                   className={`pl-10 pr-10 ${errors.password ? 'border-red-500' : ''}`}
