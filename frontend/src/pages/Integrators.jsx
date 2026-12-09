@@ -13,19 +13,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import { Calendar } from '../components/ui/calendar';
 import { ImportResultPanel } from '../components/ImportResultPanel';
-import { Plus, Pencil, Trash2, Upload, FileSpreadsheet, FileText, Search, Filter, Users, CheckCircle, Clock, XCircle, ChevronDown, ChevronUp, Award, Download, AlertCircle, RefreshCw, FileDown, CalendarDays, BookOpen, UserPlus, Phone, Mail, X, Layout, Lock, Eye, EyeOff, FlaskConical, PauseCircle, PlayCircle, ShieldCheck, Building2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, Upload, FileSpreadsheet, FileText, Search, Filter, Users, CheckCircle, Clock, XCircle, ChevronDown, ChevronUp, Award, Download, AlertCircle, RefreshCw, FileDown, CalendarDays, BookOpen, UserPlus, Phone, Mail, X, Layout, Lock, Eye, EyeOff, FlaskConical, PauseCircle, PlayCircle, ShieldCheck, Building2, Puzzle, Activity, UserX } from 'lucide-react';
+import { ProjectMatrixDialog } from '../components/integrators/ProjectMatrixDialog';
 import { EntityEmailDialog } from '../components/EntityEmailDialog';
 import { InternalEmailInput } from '../components/InternalEmailInput';
 import { MassCommunicationDialog } from '../components/MassCommunicationDialog';
 import { MassCommChooserDialog } from '../components/MassCommChooserDialog';
 import { BankMassCommunicationDialog } from '../components/BankMassCommunicationDialog';
-import { IntegratorCertificatesCell } from '../components/IntegratorCertificatesCell';
 import PurgeIntegratorsDialog from '../components/PurgeIntegratorsDialog';
 import { CloseRecipientsPicker } from '../components/integrators/CloseRecipientsPicker';
 import { SuspendProjectDialog } from '../components/integrators/SuspendProjectDialog';
 import { CompanyDirectory } from '../components/integrators/companies/CompanyDirectory';
 import { ProductRequestPicker, toggleRequest } from '../components/integrators/apps/ProductRequestPicker';
-import { CertFilter, certMatches } from '../components/integrators/CertFilter';
 import { AppFichaDialog } from '../components/integrators/apps/AppFichaDialog';
 import { isLockedApp } from '../components/integrators/apps/appPayload';
 import { WizardAppPicker } from '../components/integrators/wizard/WizardAppPicker';
@@ -96,6 +95,7 @@ export const Integrators = () => {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleteIntegratorData, setDeleteIntegratorData] = useState({ id: null, name: null });
   const [expandedRow, setExpandedRow] = useState(null);
+  const [matrixApp, setMatrixApp] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [filterCert, setFilterCert] = useState('all');
@@ -1108,6 +1108,8 @@ export const Integrators = () => {
     // Los proyectos Suspendidos salen de la vista ordinaria de proyectos activos
     // (siguen visibles con "Ver Todos" / filtro de estatus = Tabla de Integradores).
     if (!showAll && intg.integrator_status === 'Suspendido') return false;
+    // Proyectos de Integración = solo en curso: los certificados viven en el Directorio de Integradores.
+    if (intg.integrator_status === 'Certificado') return false;
     if (filterIntType && filterIntType !== 'all' && intg.integration_type !== filterIntType) return false;
     if (filterModality && filterModality !== 'all' && intg.integration_modality !== filterModality) return false;
     if (filterGestor && filterGestor !== 'all' && intg.gestor !== filterGestor) return false;
@@ -1116,7 +1118,7 @@ export const Integrators = () => {
       // Los registros legacy (sin project_scope) NO entran en ningún alcance.
       if ((intg.project_scope || '') !== filterScope) return false;
     }
-    if (!certMatches(filterCert, certCounts[intg.integrator_id] > 0)) return false;
+
     if (!searchTerm) return true;
     const s = searchTerm.toLowerCase();
     return intg.name?.toLowerCase().includes(s) || intg.app_name?.toLowerCase().includes(s) || intg.integration_modality?.toLowerCase().includes(s) || intg.gestor?.toLowerCase().includes(s);
@@ -1834,7 +1836,7 @@ export const Integrators = () => {
           </div>
 
           <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1 mb-4" role="tablist" data-testid="integrators-view-tabs">
-            {[['companies', 'Directorio de Empresas', Building2], ['projects', 'Proyectos de Integración', Layout]].map(([k, label, Icon]) => (
+            {[['companies', 'Directorio de Integradores', Building2], ['projects', 'Proyectos de Integración', Layout]].map(([k, label, Icon]) => (
               <button key={k} type="button" role="tab" aria-selected={mainView === k} onClick={() => setMainView(k)} data-testid={`integrators-view-${k}`}
                 className={`px-4 h-9 rounded-md text-sm font-medium inline-flex items-center gap-2 transition-colors ${mainView === k ? 'bg-white shadow-sm text-brand-blue-700' : 'text-slate-500 hover:text-slate-800'}`}>
                 <Icon size={15} />{label}
@@ -1842,6 +1844,7 @@ export const Integrators = () => {
             ))}
           </div>
 
+          <ProjectMatrixDialog app={matrixApp} products={certProducts} locked={false} onClose={() => setMatrixApp(null)} onSaved={fetchData} />
           {mainView === 'companies' ? (
             <CompanyDirectory version={dirVersion} canEdit={canEdit || canCreate} canDelete={isAdmin || hasSpecial('integradores:eliminar_registros')} canManageCerts={isAdmin || hasSpecial('integradores:gestionar_certificados')} onAddApp={handleAddAppForCompany} onEditApp={handleEditAppFromDirectory} onViewApp={(a) => setFichaAppId(a.integrator_id)} />
           ) : (<>
@@ -1902,43 +1905,36 @@ export const Integrators = () => {
                   {gestorOptions.map(g => <SelectItem key={g} value={g}>{g}</SelectItem>)}
                 </SelectContent>
               </Select>
-              <Select value={filterScope} onValueChange={setFilterScope}>
-                <SelectTrigger className="w-[200px] h-9 text-xs" data-testid="filter-scope">
-                  <span className="text-[10px] uppercase text-slate-500 mr-1 shrink-0">Alcance:</span>
-                  <SelectValue placeholder="Todos" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todos</SelectItem>
-                  <SelectItem value="new">Proyectos Nuevos</SelectItem>
-                  <SelectItem value="component">Nuevos Componentes</SelectItem>
-                  <SelectItem value="expansion">Proyectos Ampliados</SelectItem>
-                </SelectContent>
-              </Select>
-              <Button
-                variant={showAll ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setShowAll(v => !v)}
-                className={`h-9 text-xs ${showAll ? 'bg-slate-700 hover:bg-slate-800 text-white' : 'border-slate-300 text-slate-600'}`}
-                data-testid="toggle-show-all"
-                title={showAll ? 'Mostrando TODOS los integradores (incluye histórico sin clasificar y cerrados). Click para ver solo los proyectos.' : 'Mostrando solo proyectos clasificados (Nuevos, Componentes y Ampliaciones). Click para ver todos.'}
-              >
-                {showAll ? <Eye size={14} className="mr-1" /> : <EyeOff size={14} className="mr-1" />}
-                {showAll ? 'Ver Todos' : 'Solo Proyectos'}
-              </Button>
-              <CertFilter value={filterCert} onChange={setFilterCert} testId="filter-certificate" />
-              {(filterCert !== 'all' || filterStatus || filterType || filterIntType || filterModality || filterGestor || filterScope || searchTerm) && (
-                <Button variant="ghost" size="sm" className="h-9 text-xs" onClick={() => { setFilterCert('all'); setFilterStatus('all'); setFilterType('all'); setFilterIntType('all'); setFilterModality('all'); setFilterGestor('all'); setFilterScope('all'); setSearchTerm(''); }} data-testid="clear-filters-btn">Limpiar</Button>
+              {(filterStatus || filterType || filterIntType || filterModality || filterGestor || filterScope || searchTerm) && (
+                <Button variant="ghost" size="sm" className="h-9 text-xs" onClick={() => { setFilterStatus('all'); setFilterType('all'); setFilterIntType('all'); setFilterModality('all'); setFilterGestor('all'); setFilterScope('all'); setSearchTerm(''); }} data-testid="clear-filters-btn">Limpiar</Button>
               )}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 mt-3 pt-3 border-t border-slate-100" data-testid="filter-project-type">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mr-1">Tipo de Proyecto</span>
+              {[['all', 'Todos', 'bg-slate-700'], ['expansion', 'Ampliación', 'bg-orange-500'], ['new', 'Nuevo Integrador', 'bg-blue-600'], ['component', 'Nuevo Componente', 'bg-emerald-600'], ['test_environment', 'Ambiente de Prueba', 'bg-purple-600']].map(([k, l, c]) => {
+                const on = (filterScope || 'all') === k;
+                const n = k === 'all' ? null : integrators.filter(i => i.project_scope === k && i.integrator_status !== 'Certificado' && i.integrator_status !== 'Suspendido').length;
+                return (
+                  <button key={k} type="button" onClick={() => setFilterScope(k)} data-testid={`filter-project-type-${k}`}
+                    className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${on ? `${c} text-white border-transparent shadow-sm` : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'}`}>
+                    {l}{n != null && <span className={`ml-1.5 text-[10px] ${on ? 'opacity-90' : 'text-slate-400'}`}>{n}</span>}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           {/* Stats — reflejan los filtros aplicados */}
-          <div className="grid grid-cols-5 gap-3 mb-4">
-            <div className="bg-white rounded-lg border p-3"><div className="text-xs text-slate-500">Total</div><div className="text-xl font-bold text-slate-900">{filteredIntegrators.length}</div></div>
-            <div className="bg-white rounded-lg border border-green-200 p-3"><div className="text-xs text-green-600">Certificados</div><div className="text-xl font-bold text-green-700">{filteredIntegrators.filter(i => i.integrator_status === 'Certificado').length}</div></div>
-            <div className="bg-white rounded-lg border border-blue-200 p-3"><div className="text-xs text-blue-600">En Ejecución</div><div className="text-xl font-bold text-blue-700">{filteredIntegrators.filter(i => i.implementador && i.integrator_status === 'En proceso').length}</div></div>
-            <div className="bg-white rounded-lg border border-amber-200 p-3"><div className="text-xs text-amber-600">Sin Implementador</div><div className="text-xl font-bold text-amber-700">{filteredIntegrators.filter(i => !i.implementador).length}</div></div>
-            <div className="bg-white rounded-lg border border-red-200 p-3"><div className="text-xs text-red-600">Suspendidos</div><div className="text-xl font-bold text-red-700">{filteredIntegrators.filter(i => i.integrator_status === 'Suspendido').length}</div></div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4" data-testid="integration-kpis">
+            {[['Total Activos', filteredIntegrators.length, Layout, 'text-slate-700 bg-slate-100', 'kpi-total'],
+              ['En Ejecución', filteredIntegrators.filter(i => i.implementador && i.integrator_status === 'En proceso').length, Activity, 'text-blue-700 bg-blue-100', 'kpi-running'],
+              ['Sin Implementador', filteredIntegrators.filter(i => !i.implementador).length, UserX, 'text-amber-700 bg-amber-100', 'kpi-no-impl'],
+              ['Suspendidos', filteredIntegrators.filter(i => i.integrator_status === 'Suspendido').length, PauseCircle, 'text-rose-700 bg-rose-100', 'kpi-suspended']].map(([l, v, Icon, c, t]) => (
+              <div key={t} className="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-3 shadow-sm" data-testid={t}>
+                <span className={`h-10 w-10 rounded-lg flex items-center justify-center ${c}`}><Icon size={18} /></span>
+                <div><div className="text-[11px] uppercase tracking-wide text-slate-500">{l}</div><div className="text-2xl font-bold text-slate-900 leading-tight">{v}</div></div>
+              </div>
+            ))}
           </div>
 
           {/* Table */}
@@ -1950,36 +1946,33 @@ export const Integrators = () => {
             <div ref={bottomScrollRef} onScroll={handleBottomScroll} className="page-scroll-area" data-testid="integrators-bottom-scroll">
               <table className="w-full" style={{ tableLayout: 'fixed', minWidth: '1400px' }}>
                 <colgroup>
-                  <col style={{ width: '16%' }} />
+                  <col style={{ width: '15%' }} />
+                  <col style={{ width: '18%' }} />
                   <col style={{ width: '5%' }} />
                   <col style={{ width: '5%' }} />
                   <col style={{ width: '11%' }} />
                   <col style={{ width: '8%' }} />
                   <col style={{ width: '9%' }} />
                   <col style={{ width: '9%' }} />
-                  <col style={{ width: '7%' }} />
                   <col style={{ width: '8%' }} />
-                  <col style={{ width: '5%' }} />
-                  <col style={{ width: '17%' }} />
                 </colgroup>
                 <thead className="bg-slate-50 border-b border-slate-200">
                   <tr>
-                    <th className="px-3 py-2.5 text-left text-xs font-semibold text-slate-600 uppercase">Nombre</th>
+                    <th className="px-2 py-3 text-center text-xs font-semibold text-slate-600 uppercase sticky left-0 z-10 bg-slate-50 border-r border-slate-200">Acciones</th>
+                    <th className="px-3 py-3 text-left text-xs font-semibold text-slate-600 uppercase">Integrador</th>
                     <th className="px-2 py-2.5 text-center text-xs font-semibold text-slate-600 uppercase">T.Int</th>
                     <th className="px-2 py-2.5 text-center text-xs font-semibold text-slate-600 uppercase">Tipo</th>
                     <th className="px-2 py-2.5 text-left text-xs font-semibold text-slate-600 uppercase">Aplicativo</th>
                     <th className="px-2 py-2.5 text-center text-xs font-semibold text-slate-600 uppercase">Modalidad</th>
                     <th className="px-2 py-2.5 text-left text-xs font-semibold text-slate-600 uppercase">Gestor</th>
                     <th className="px-2 py-2.5 text-left text-xs font-semibold text-slate-600 uppercase">Implementador</th>
-                    <th className="px-2 py-2.5 text-center text-xs font-semibold text-slate-600 uppercase">Categoría</th>
                     <th className="px-2 py-2.5 text-center text-xs font-semibold text-slate-600 uppercase">Últ. Contacto</th>
-                    <th className="px-2 py-2.5 text-center text-xs font-semibold text-slate-600 uppercase">Cert.</th>
-                    <th className="px-2 py-2.5 text-center text-xs font-semibold text-slate-600 uppercase">Acciones</th>
+
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredIntegrators.length === 0 ? (
-                    <tr><td colSpan={11} className="px-4 py-8 text-center text-slate-500">No se encontraron integradores</td></tr>
+                    <tr><td colSpan={9} className="px-4 py-8 text-center text-slate-500">No se encontraron integradores</td></tr>
                   ) : filteredIntegrators.map((intg) => {
                     const closed = intg.integrator_status === 'Cerrado';
                     // Solo los proyectos clasificados por el nuevo flujo llevan etiqueta.
@@ -1995,12 +1988,46 @@ export const Integrators = () => {
                     return (
                     <Fragment key={intg.integrator_id}>
                       <tr className={`transition-colors ${scopeMeta.row} ${closed ? 'text-slate-400' : ''}`} data-testid={`integrator-row-${intg.integrator_id}`}>
+                        <td className="px-1.5 py-2.5 sticky left-0 z-[1] bg-white border-r border-slate-100" data-testid={`actions-${intg.integrator_id}`}>
+                          <div className="flex flex-wrap items-center justify-center gap-0.5">
+                            <Button size="sm" variant="ghost" onClick={() => setMatrixApp(intg)} title="Matriz de Productos"
+                              className="text-violet-600 hover:bg-violet-50 h-7 w-7 p-0" data-testid={`detail-${intg.integrator_id}`}>
+                              <Puzzle size={14} />
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => openTimeline(intg)}
+                              className="text-purple-500 hover:bg-purple-50 h-7 w-7 p-0"
+                              data-testid={`timeline-${intg.integrator_id}`} title="Reporte Histórico">
+                              <FileText size={13} />
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => openBitacora(intg)}
+                              className={`h-7 w-7 p-0 ${intg.has_overdue_commitments ? 'text-amber-500 hover:bg-amber-50 animate-pulse' : 'text-slate-500 hover:bg-slate-100'}`}
+                              data-testid={`bitacora-${intg.integrator_id}`} title="Bitácora de gestión">
+                              <BookOpen size={13} />
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => openNotifyDialog(intg)}
+                              className="h-7 w-7 p-0 text-blue-500 hover:bg-blue-50"
+                              data-testid={`notify-${intg.integrator_id}`} title="Enviar notificación">
+                              <Mail size={13} />
+                            </Button>
+                            {canEdit && <Button size="sm" variant="ghost" onClick={() => openEditOrFicha(intg)} className="text-brand-blue-600 hover:bg-blue-50 h-7 w-7 p-0" data-testid={`edit-${intg.integrator_id}`}><Pencil size={13} /></Button>}
+                            {(isAdmin || hasSpecial('integradores:cerrar_proyecto')) && intg.integrator_status !== 'Cerrado' && (
+                              <Button size="sm" variant="ghost" onClick={() => handleCloseProject(intg)} className="text-slate-500 hover:bg-slate-200 h-7 w-7 p-0" data-testid={`close-project-${intg.integrator_id}`} title="Cerrar Proyecto"><Lock size={13} /></Button>
+                            )}
+                            {canEdit && intg.integrator_status !== 'Cerrado' && intg.integrator_status !== 'Suspendido' && (
+                              <Button size="sm" variant="ghost" onClick={() => handleSuspendProject(intg.integrator_id)} className="text-amber-500 hover:bg-amber-50 h-7 w-7 p-0" data-testid={`suspend-project-${intg.integrator_id}`} title="Suspender Proyecto"><PauseCircle size={13} /></Button>
+                            )}
+                            {canEdit && intg.integrator_status === 'Suspendido' && (
+                              <Button size="sm" variant="ghost" onClick={() => handleReactivateProject(intg.integrator_id)} className="text-green-600 hover:bg-green-50 h-7 w-7 p-0" data-testid={`reactivate-project-${intg.integrator_id}`} title="Reactivar Proyecto"><PlayCircle size={13} /></Button>
+                            )}
+                            {canEdit && <Button size="sm" variant="ghost" onClick={() => handleDelete(intg.integrator_id)} className="text-red-500 hover:bg-red-50 h-7 w-7 p-0" data-testid={`delete-${intg.integrator_id}`}><Trash2 size={13} /></Button>}
+                          </div>
+                        </td>
                         <td className="px-3 py-2">
                           <IntegratorContactHover integrator={intg}>
                             <p className={`font-medium text-sm truncate cursor-default border-b border-dotted border-transparent hover:border-fuchsia-400 hover:text-fuchsia-700 transition-colors ${closed ? 'text-slate-500' : 'text-slate-900'}`} title={intg.name} data-testid={`integrator-name-${intg.integrator_id}`}>{intg.name}</p>
                           </IntegratorContactHover>
                           {!closed && scopeMeta.label && (
-                            <span className={`inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold ${scopeMeta.tag}`} data-testid={`scope-tag-${intg.integrator_id}`}>
+                            <span className={`inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[9px] font-bold ${scopeMeta.tag}`} data-testid={`scope-tag-${intg.integrator_id}`}>
                               {scopeMeta.icon} {scopeMeta.label}
                             </span>
                           )}
@@ -2068,9 +2095,6 @@ export const Integrators = () => {
                           )}
                         </td>
                         <td className="px-2 py-2 text-center">
-                          <span className="text-[10px] text-slate-500 truncate block" title={intg.categoria || ''}>{intg.categoria ? intg.categoria.replace('Cliente/Integrador ', '') : '—'}</span>
-                        </td>
-                        <td className="px-2 py-2 text-center">
                           <Popover>
                             <PopoverTrigger asChild>
                               <button className="inline-flex items-center gap-1 text-[10px] text-slate-600 hover:text-brand-blue-600 cursor-pointer hover:bg-slate-100 px-1.5 py-0.5 rounded transition-colors" data-testid={`date-${intg.integrator_id}`}>
@@ -2088,43 +2112,6 @@ export const Integrators = () => {
                               />
                             </PopoverContent>
                           </Popover>
-                        </td>
-                        <td className="px-2 py-2 text-center pr-3">
-                          <IntegratorCertificatesCell integratorId={intg.integrator_id} count={certCounts[intg.integrator_id] || 0} onChange={fetchCertCounts} />
-                        </td>
-                        <td className="px-2 py-2 border-l border-slate-100" style={{ minWidth: '200px' }}>
-                          <div className="flex items-center justify-center gap-1.5">
-                            <Button size="sm" variant="ghost" onClick={() => setExpandedRow(expandedRow === intg.integrator_id ? null : intg.integrator_id)}
-                              className="text-purple-600 hover:bg-purple-50 h-7 px-1.5" data-testid={`detail-${intg.integrator_id}`}>
-                              <Award size={13} />{expandedRow === intg.integrator_id ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
-                            </Button>
-                            <Button size="sm" variant="ghost" onClick={() => openTimeline(intg)}
-                              className="text-purple-500 hover:bg-purple-50 h-7 w-7 p-0"
-                              data-testid={`timeline-${intg.integrator_id}`} title="Reporte Histórico">
-                              <FileText size={13} />
-                            </Button>
-                            <Button size="sm" variant="ghost" onClick={() => openBitacora(intg)}
-                              className={`h-7 w-7 p-0 ${intg.has_overdue_commitments ? 'text-amber-500 hover:bg-amber-50 animate-pulse' : 'text-slate-500 hover:bg-slate-100'}`}
-                              data-testid={`bitacora-${intg.integrator_id}`} title="Bitácora de gestión">
-                              <BookOpen size={13} />
-                            </Button>
-                            <Button size="sm" variant="ghost" onClick={() => openNotifyDialog(intg)}
-                              className="h-7 w-7 p-0 text-blue-500 hover:bg-blue-50"
-                              data-testid={`notify-${intg.integrator_id}`} title="Enviar notificación">
-                              <Mail size={13} />
-                            </Button>
-                            {canEdit && <Button size="sm" variant="ghost" onClick={() => openEditOrFicha(intg)} className="text-brand-blue-600 hover:bg-blue-50 h-7 w-7 p-0" data-testid={`edit-${intg.integrator_id}`}><Pencil size={13} /></Button>}
-                            {(isAdmin || hasSpecial('integradores:cerrar_proyecto')) && intg.integrator_status !== 'Cerrado' && (
-                              <Button size="sm" variant="ghost" onClick={() => handleCloseProject(intg)} className="text-slate-500 hover:bg-slate-200 h-7 w-7 p-0" data-testid={`close-project-${intg.integrator_id}`} title="Cerrar Proyecto"><Lock size={13} /></Button>
-                            )}
-                            {canEdit && intg.integrator_status !== 'Cerrado' && intg.integrator_status !== 'Suspendido' && (
-                              <Button size="sm" variant="ghost" onClick={() => handleSuspendProject(intg.integrator_id)} className="text-amber-500 hover:bg-amber-50 h-7 w-7 p-0" data-testid={`suspend-project-${intg.integrator_id}`} title="Suspender Proyecto"><PauseCircle size={13} /></Button>
-                            )}
-                            {canEdit && intg.integrator_status === 'Suspendido' && (
-                              <Button size="sm" variant="ghost" onClick={() => handleReactivateProject(intg.integrator_id)} className="text-green-600 hover:bg-green-50 h-7 w-7 p-0" data-testid={`reactivate-project-${intg.integrator_id}`} title="Reactivar Proyecto"><PlayCircle size={13} /></Button>
-                            )}
-                            {canEdit && <Button size="sm" variant="ghost" onClick={() => handleDelete(intg.integrator_id)} className="text-red-500 hover:bg-red-50 h-7 w-7 p-0" data-testid={`delete-${intg.integrator_id}`}><Trash2 size={13} /></Button>}
-                          </div>
                         </td>
                       </tr>
                       {/* Expanded certification matrix */}

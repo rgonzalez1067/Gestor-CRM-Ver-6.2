@@ -386,6 +386,13 @@ async def update_integrator(integrator_id: str, integrator: IntegratorCreate, au
                     if k in update_data and (str(update_data.get(k) or "").strip() != str(existing.get(k) or "").strip())]
     if _key_changed:
         await mark_cert_outdated([integrator_id], f"Cambio en {', '.join(_key_changed)}", current_user)
+    if "certifications" in update_data:
+        _diff = {pid: {"antes": (existing.get("certifications") or {}).get(pid, "N/A"), "despues": v}
+                 for pid, v in (update_data.get("certifications") or {}).items()
+                 if (existing.get("certifications") or {}).get(pid, "N/A") != v}
+        if _diff:
+            from services.integrator_locks import audit_trail
+            await audit_trail("MATRIZ_PRODUCTOS_ACTUALIZADA", integrator_id, current_user, {"cambios": _diff})
     # R → C: se decidió no recertificar; el producto sigue en la línea base y no entra al próximo certificado.
     _old_c, _new_c = existing.get("certifications") or {}, update_data.get("certifications") or {}
     _kept = [pid for pid, v in _new_c.items() if str(v).strip().upper() == "C" and str(_old_c.get(pid, "")).strip().upper() == "R"]

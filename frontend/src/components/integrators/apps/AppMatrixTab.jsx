@@ -7,12 +7,12 @@ import { toggleRequest } from './ProductRequestPicker';
 import api from '../../../utils/api';
 import { toast } from 'sonner';
 
-export const AppMatrixTab = ({ app, products, editable, locked, onSaved }) => {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState({});
+export const AppMatrixTab = ({ app, products, editable, locked, onSaved, startEditing = false, onCancel, confirmLabel = 'Guardar matriz' }) => {
+  const [editing, setEditing] = useState(startEditing);
+  const [draft, setDraft] = useState(startEditing ? { ...(app.certifications || {}) } : {});
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
-  useEffect(() => { setEditing(false); setReason(''); }, [app]);
+  useEffect(() => { if (!startEditing) { setEditing(false); setReason(''); } }, [app, startEditing]);
 
   const certs = editing ? draft : (app.certifications || {});
   const counts = useMemo(() => {
@@ -25,6 +25,9 @@ export const AppMatrixTab = ({ app, products, editable, locked, onSaved }) => {
   const isProject = app.project_scope === 'expansion';
   const cycle = (pid) => setDraft((d) => {
     const cur = d[pid] || 'N/A';
+    // Vista de Proyectos: S → P y R → C (no recertificar), nunca a N/A.
+    if (startEditing && cur === 'S') return { ...d, [pid]: 'P' };
+    if (startEditing && cur === 'R') return { ...d, [pid]: 'C' };
     if (isProject) return { ...d, [pid]: cur === 'S' ? 'P' : toggleRequest(cur, (app.certifications || {})[pid] || 'N/A') };
     return { ...d, [pid]: CERT_CYCLE[(CERT_CYCLE.indexOf(cur) + 1) % CERT_CYCLE.length] };
   });
@@ -70,8 +73,8 @@ export const AppMatrixTab = ({ app, products, editable, locked, onSaved }) => {
           <p className="text-xs text-slate-500" data-testid="matrix-changed-count">{changed} producto(s) modificado(s). {isProject ? 'Pulse un producto disponible para marcarlo S (Solicitado) o uno certificado (C) para R (Recertificación); pulse de nuevo para revertir.' : 'Haz clic en cada estado para alternar P → C → N/A.'}</p>
           {locked && <ReasonField value={reason} onChange={setReason} testId="matrix-reason" />}
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" size="sm" onClick={() => setEditing(false)} data-testid="matrix-cancel-btn">Cancelar</Button>
-            <Button size="sm" disabled={saving || !changed} onClick={save} className="bg-brand-green-600 hover:bg-brand-green-700" data-testid="matrix-save-btn">{saving ? 'Guardando...' : 'Guardar matriz'}</Button>
+            <Button variant="ghost" size="sm" onClick={() => (onCancel ? onCancel() : setEditing(false))} data-testid="matrix-cancel-btn">Cancelar</Button>
+            <Button size="sm" disabled={saving || !changed} onClick={save} className="bg-brand-green-600 hover:bg-brand-green-700" data-testid="matrix-save-btn">{saving ? 'Guardando...' : confirmLabel}</Button>
           </div>
         </div>
       )}
