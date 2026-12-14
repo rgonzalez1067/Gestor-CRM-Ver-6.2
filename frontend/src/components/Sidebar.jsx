@@ -449,6 +449,11 @@ const SidebarInner = () => {
         <div className="flex-shrink-0 border-t border-slate-200">
           <div className={collapsed ? 'px-1.5 pt-2' : 'px-3 pt-2'}>
             <NavItem
+              item={{ path: '/manuales', icon: BookOpen, label: 'Manuales' }}
+              isActive={location.pathname === '/manuales'}
+              isFooter
+            />
+            <NavItem
               item={{ path: '/settings', icon: Settings, label: 'Configuración' }}
               isActive={location.pathname === '/settings'}
               isFooter

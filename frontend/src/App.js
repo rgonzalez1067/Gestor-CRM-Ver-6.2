@@ -49,6 +49,7 @@ import FiscalPrintersCatalog from './pages/FiscalPrintersCatalog';
 import ServersCatalog from './pages/ServersCatalog';
 import Referentes from './pages/Referentes';
 import ProductosIntegracion from './pages/ProductosIntegracion';
+import Manuals from './pages/Manuals';
 import MediosPago from './pages/MediosPago';
 import Integrators from './pages/Integrators';
 import Quotes from './pages/Quotes';
@@ -135,6 +136,11 @@ function AppRouter() {
       <Route path="/catalogs/productos-integracion" element={
         <ProtectedRoute>
           <ProductosIntegracion />
+        </ProtectedRoute>
+      } />
+      <Route path="/manuales" element={
+        <ProtectedRoute>
+          <Manuals />
         </ProtectedRoute>
       } />
       <Route path="/catalogs/referentes" element={

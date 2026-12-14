@@ -5117,3 +5117,4 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 - Fix (Dic 2026): textos y validaciones de contraseña homologados a mínimo 12 caracteres (ResetPassword, Auth, UserManagement, models).
 - Feature (Dic 2026): permiso especial integradores:suspender_proyecto (Suspender/Reactivar Proyectos de Integración); sin él solo Admin.
 - Feature (Dic 2026): API Externa Contacto Inicial v1.1 (referente_tipo, assigned_to_email, sede, due_date, notificaciones, notas 300, dedupe 24h real) + documento Word /docs/API_Externa_Contacto_Inicial_v1.1.docx (scripts/generate_external_api_doc.py). EXTERNAL_API_KEY solo en live.
+- Feature (Dic 2026): Manuales Word con capturas — Manual_Usuario_Integradores_Dic2026.docx y Manual_Ventas_Jerarquia_Clientes_Dic2026.docx (scripts/generate_manual_*.py, capturas scripts/manual_capture.py → /app/docs/manual_shots). Nueva página /manuales (Sidebar › Manuales) con botones Descargar.
