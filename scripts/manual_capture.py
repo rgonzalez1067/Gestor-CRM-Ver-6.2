@@ -183,6 +183,156 @@ async def main():
                 await page.wait_for_timeout(700); await shot(n, d)
             await esc()
 
+        SID = "int_25f4d4aa67d9"
+        X = "int_37e69d627065"
+
+        async def to_projects():
+            await go("/integrators", '[data-testid="company-directory"]')
+            await tid("integrators-view-projects").click(); await page.wait_for_timeout(2500)
+
+        async def pick(trigger, idx=0, name=None):
+            await tid(trigger).click(); await page.wait_for_timeout(600)
+            opt = page.get_by_role("option", name=name).first if name else page.get_by_role("option").nth(idx)
+            await opt.click(); await page.wait_for_timeout(600)
+
+        @step
+        async def ops():
+            await to_projects()
+            try:
+                await shot("o_01_kpis", page.get_by_text("Total Activos", exact=True).locator("xpath=ancestor::div[contains(@class,'grid')][1]"))
+            except Exception as e: print("skip kpis", e)
+            try:
+                await shot("o_02_filtros", tid("filter-project-type").locator("xpath=.."))
+            except Exception as e: print("skip filtros", e)
+            await tid("filter-status").click(); await page.wait_for_timeout(700)
+            await shot("o_03_filtro_estatus"); await esc()
+            await page.fill('input[placeholder*="Buscar"]', "Steam"); await page.wait_for_timeout(1500)
+            await shot("o_04_busqueda")
+            await tid(f"detail-{SID}").click(); await page.wait_for_timeout(2000)
+            dlg = tid("project-matrix-dialog")
+            await shot("o_05_matriz_inicial", dlg)
+            cells = dlg.locator('[data-testid^="matrix-cell-"]')
+            n = await cells.count(); changed = 0
+            for i in range(n):
+                t = (await cells.nth(i).inner_text()).strip()
+                if t.startswith("S") or t.startswith("C") or t.endswith("S") or t.endswith("C"):
+                    await cells.nth(i).click(); await page.wait_for_timeout(300); changed += 1
+                if changed >= 2: break
+            await shot("o_06_matriz_cambios", dlg)
+            await tid("matrix-cancel-btn").click(); await page.wait_for_timeout(1000)
+            await esc()
+            await tid(f"bitacora-{SID}").click(); await page.wait_for_timeout(1500)
+            await page.fill('[data-testid="bitacora-description"]', "Reunión de seguimiento: el integrador confirma pruebas de Pago Móvil para la próxima semana.")
+            await page.fill('[data-testid="bitacora-contact-input"]', "Responsable técnico")
+            await page.fill('[data-testid="bitacora-commitment"]', "Enviar evidencias de pruebas")
+            await shot("o_07_bitacora_llena", tid("bitacora-modal")); await esc()
+            await tid(f"notify-{SID}").click(); await page.wait_for_timeout(2000)
+            await shot("o_08_notificar", await dialog()); await esc()
+            await tid(f"edit-{SID}").click(); await page.wait_for_timeout(1800)
+            d = await dialog(); await shot("o_09_editar_1", d)
+            await d.evaluate("e => { const s=[e, ...e.querySelectorAll('*')].find(x=>x.scrollHeight>x.clientHeight+20 && getComputedStyle(x).overflowY!='visible'); if(s) s.scrollTop = s.scrollHeight; }")
+            await page.wait_for_timeout(700); await shot("o_10_editar_2", d); await esc()
+            await tid(f"close-project-{SID}").click(); await page.wait_for_timeout(1500)
+            d = await dialog(); inputs = d.locator("input")
+            await inputs.nth(0).fill("Plugin WooCommerce"); await inputs.nth(1).fill("v2.4.1")
+            await shot("o_11_cierre_paso1", d)
+            await tid("close-modal1-next").click()
+            try:
+                await page.wait_for_selector('[data-testid="close-preview-modal"]', timeout=25000); await page.wait_for_timeout(3000)
+                await shot("o_12_cierre_vista_previa", tid("close-preview-modal"))
+                await tid("close-preview-approve").click(); await page.wait_for_timeout(2500)
+                await shot("o_13_cierre_destinatarios", await dialog())
+            except Exception as e: print("skip preview", e)
+            await esc(); await esc(); await esc()
+            await page.fill('input[placeholder*="Buscar"]', ""); await page.wait_for_timeout(1200)
+            await tid(f"suspend-project-{SID}").click(); await page.wait_for_timeout(1200)
+            await page.fill('[data-testid="suspend-reason-input"]', "El integrador solicitó pausar el proyecto hasta el próximo trimestre por cambios internos.")
+            await shot("o_14_suspender_lleno", tid("suspend-project-dialog")); await tid("suspend-cancel-btn").click(); await page.wait_for_timeout(500)
+            try:
+                await tid(f"integrator-row-{X}").scroll_into_view_if_needed()
+                await shot("o_15_fila_suspendida", tid(f"integrator-row-{X}"))
+                await tid(f"reactivate-project-{X}").click(); await page.wait_for_timeout(1200)
+                await shot("o_16_reactivar", await dialog()); await esc()
+            except Exception as e: print("skip reactivar", e)
+            await tid(f"timeline-{X}").click(); await page.wait_for_timeout(1500)
+            await page.fill('[data-testid="timeline-search"]', "suspend"); await page.wait_for_timeout(800)
+            await shot("o_17_historico_busqueda", tid("timeline-modal")); await esc()
+
+        @step
+        async def wizard():
+            await go("/integrators", '[data-testid="company-directory"]')
+            await tid("create-integrator-btn").click(); await page.wait_for_timeout(1200)
+            await page.fill('[data-testid="wizard-name-search"]', "Steam"); await page.wait_for_timeout(1500)
+            await shot("w_01_busqueda", await dialog())
+            await page.fill('[data-testid="wizard-name-search"]', "Comercializadora Demo Manual"); await page.wait_for_timeout(1200)
+            await shot("w_02_no_existe", await dialog())
+            await tid("wizard-register-new-btn").click(); await page.wait_for_timeout(1200)
+            await shot("w_03_alta_nuevo", await dialog())
+            await esc(); await page.wait_for_timeout(800)
+            await tid("create-integrator-btn").click(); await page.wait_for_timeout(1200)
+            await page.fill('[data-testid="wizard-name-search"]', "Steam"); await page.wait_for_timeout(1500)
+            await tid("wizard-suggestion").click(); await page.wait_for_timeout(2000)
+            await shot("w_04_paso2", await dialog())
+            await tid("wizard-scope-expansion").click(); await page.wait_for_timeout(800)
+            r = page.locator('[data-testid^="wizard-expand-radio-"]').first
+            await r.click(); await page.wait_for_timeout(1200)
+            await shot("w_05_ampliacion", await dialog())
+            await tid("wizard-scope-new-type").click(); await page.wait_for_timeout(1000)
+            await shot("w_06_nuevo_tipo", await dialog())
+            await tid("wizard-scope-test-env").click(); await page.wait_for_timeout(1000)
+            await shot("w_07_ambiente_prueba", await dialog()); await esc()
+
+        @step
+        async def direct():
+            await go("/direct-projects", '[data-testid="direct-project-page"]')
+            await shot("dp_01_inicio")
+            await tid("dp-quote-type").click(); await page.wait_for_timeout(600)
+            await shot("dp_02_tipo_proyecto", tid("dp-params-card"))
+            await page.get_by_role("option", name="VPOS", exact=True).click(); await page.wait_for_timeout(800)
+            await tid("scope-level-MARCA").click(); await page.wait_for_timeout(1200)
+            await shot("dp_03_nivel", tid("dp-params-card"))
+            try:
+                await page.fill('[data-testid="scope-brands-search"]', "TODOHOGAR"); await page.wait_for_timeout(800)
+            except Exception: pass
+            await tid("scope-brands-check-mrc_e60c7af06467").click(); await page.wait_for_timeout(2000)
+            await tid("scope-rifs-check-cli_f46d67bcc1cc").click(); await page.wait_for_timeout(3000)
+            await shot("dp_04_alcance_sucursales", tid("dp-params-card"))
+            try: await shot("dp_05_grilla_sucursales", tid("scope-stores-grid"))
+            except Exception as e: print("skip grid", e)
+            await tid("dp-sponsor-type-cliente").click(); await page.wait_for_timeout(800)
+            await tid("dp-sponsor-type-block").evaluate("e => e.scrollIntoView({block:'center'})")
+            await shot("dp_06_patrocinio_cliente", tid("dp-sponsor-type-block"))
+            await tid("dp-sponsor-type-banco").click(); await page.wait_for_timeout(500)
+            await pick("dp-sponsor-bank", name="Banco Mercantil")
+            await tid("dp-sponsor-type-block").evaluate("e => e.scrollIntoView({block:'center'})")
+            await shot("dp_07_patrocinio_banco", tid("dp-sponsor-type-block"))
+            await tid("dp-integrator").click(); await page.wait_for_timeout(700)
+            await page.get_by_role("option").nth(2).click(); await page.wait_for_timeout(1200)
+            try:
+                if await tid("dp-integrator-app").count(): await pick("dp-integrator-app", 0)
+            except Exception: pass
+            await pick("dp-pinpad-model", 0)
+            await pick("dp-pinpad-provider", name="El cliente")
+            await tid("dp-add-pinpad-serial").click(); await page.wait_for_timeout(400)
+            await page.locator('input[placeholder="Serial"]').first.fill("PP-000123456")
+            await shot("dp_08_integracion_hw", tid("dp-integration-card"))
+            await pick("dp-reel-bank-select", name="Banco Mercantil")
+            await tid("dp-reel-select-all").click(); await page.wait_for_timeout(500)
+            await shot("dp_09_reel_selector", tid("dp-reel-selector"))
+            await tid("dp-reel-add-selected").click(); await page.wait_for_timeout(1000)
+            await shot("dp_10_reel_grilla", tid("dp-boxes-grid").locator("xpath=ancestor::div[contains(@class,'rounded-xl') or contains(@class,'rounded-lg')][1]"))
+            try:
+                await shot("dp_11_tecnicos_campos", tid("dp-server-name").locator("xpath=ancestor::div[contains(@class,'grid')][1]"))
+            except Exception as e: print("skip tech", e)
+            await tid("dp-attachments-card").scroll_into_view_if_needed()
+            await page.fill('[data-testid="dp-instructions"]', "Coordinar instalación con el gerente de cada tienda en horario no comercial.")
+            await shot("dp_12_anexos", tid("dp-attachments-card"))
+            await tid("dp-instructions").scroll_into_view_if_needed(); await page.wait_for_timeout(500)
+            await tid("dp-errors").evaluate("e => e.scrollIntoView({block:'center'})")
+            await shot("dp_13_errores_envio", tid("dp-errors"))
+            await go("/projects/prj_cb903fb15ca4", "main"); await page.wait_for_timeout(3500)
+            await shot("dp_14_proyecto_creado")
+
         for s in steps:
             if ONLY and s.__name__ not in ONLY:
                 continue
