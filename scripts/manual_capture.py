@@ -333,6 +333,190 @@ async def main():
             await go("/projects/prj_cb903fb15ca4", "main"); await page.wait_for_timeout(3500)
             await shot("dp_14_proyecto_creado")
 
+        P1, P2 = "prj_95c22f8ae12c", "prj_4775b7fc1958"
+
+        async def dshot(name):
+            await shot(name, await dialog())
+
+        async def try_(name, fn):
+            try:
+                await fn()
+            except Exception as e:
+                print("skip", name, str(e)[:160]); await esc()
+
+        @step
+        async def projects():
+            await go("/projects", '[data-testid="projects-page"]')
+            await page.wait_for_timeout(2500)
+            await shot("pr_01_lista")
+            await try_("kpis", lambda: shot("pr_02_kpis", page.get_by_text("Por Asignar", exact=True).first.locator("xpath=ancestor::div[contains(@class,'grid')][1]")))
+            await try_("filtros", lambda: shot("pr_03_filtros", tid("project-search").locator("xpath=ancestor::div[contains(@class,'flex')][2]")))
+            await try_("acciones", lambda: shot("pr_04_acciones_fila", tid(f"actions-grid-{P1}")))
+            await try_("fila", lambda: shot("pr_05_fila", tid(f"project-row-{P1}")))
+            async def assign():
+                await tid(f"assign-btn-{P1}").click(); await page.wait_for_timeout(1500); await dshot("pr_06_asignar"); await esc()
+            await try_("assign", assign)
+            async def bulk():
+                await tid("bulk-reassign-open-btn").click(); await page.wait_for_timeout(1500); await dshot("pr_07_reasignacion_masiva"); await esc()
+            await try_("bulk", bulk)
+            async def follow():
+                await tid("projects-followup-report-btn").click(); await page.wait_for_timeout(2000); await dshot("pr_08_reporte_seguimiento"); await esc()
+            await try_("follow", follow)
+            async def tpl():
+                await tid("projects-templates-btn").click(); await page.wait_for_timeout(1800); await dshot("pr_09_plantillas"); await esc()
+            await try_("tpl", tpl)
+            async def trash():
+                await tid("projects-trash-btn").click(); await page.wait_for_timeout(1800); await dshot("pr_10_papelera"); await esc()
+            await try_("trash", trash)
+            async def commit():
+                await tid(f"commitment-btn-{P1}").click(); await page.wait_for_timeout(1500); await dshot("pr_11_compromiso"); await esc()
+            await try_("commit", commit)
+            async def master():
+                await tid(f"master-edit-btn-{P1}").click(); await page.wait_for_timeout(1800); await dshot("pr_12_edicion_maestra"); await esc()
+            await try_("master", master)
+
+        @step
+        async def project_detail():
+            await go(f"/projects/{P1}", '[data-testid="project-detail-page"]'); await page.wait_for_timeout(3000)
+            await shot("pd_01_detalle")
+            await try_("cab", lambda: shot("pd_02_cabecera", tid("project-title").locator("xpath=ancestor::div[contains(@class,'rounded')][1]")))
+            async def status():
+                await tid("detail-status-btn").click(); await page.wait_for_timeout(1200); await dshot("pd_03_cambiar_estado")
+                await page.locator('[data-testid^="status-option-"]').filter(has_text="Configurado").first.click(); await page.wait_for_timeout(600)
+                await page.fill('[data-testid="status-change-comment"]', "Equipos configurados; el cliente debe habilitar la red para las pruebas.")
+                await dshot("pd_04_estado_seleccionado"); await esc()
+            await try_("status", status)
+            async def matrix():
+                m = tid("implementation-matrix"); await m.scroll_into_view_if_needed(); await page.wait_for_timeout(800)
+                await shot("pd_05_matriz", m)
+            await try_("matrix", matrix)
+            async def batch():
+                await tid("batch-update-btn").click(); await page.wait_for_timeout(1500); await dshot("pd_06_actualizacion_masiva"); await esc()
+            await try_("batch", batch)
+            for t, n in [("open-progress-report-btn", "pd_07_reporte_avance"), ("notifications-btn", "pd_08_notif_cliente"),
+                         ("notif-avance-project-btn", "pd_09_notif_avance"), ("notif-bank-client-btn", "pd_10_notif_unica"),
+                         ("notif-prod-btn", "pd_11_notif_produccion"), ("adhoc-email-btn", "pd_12_otras_notif"),
+                         ("open-implementer-alerts-btn", "pd_13_mis_alertas"), ("open-project-anexos-btn", "pd_14_anexos")]:
+                async def f(t=t, n=n):
+                    await tid(t).scroll_into_view_if_needed(); await tid(t).click(); await page.wait_for_timeout(2200); await dshot(n); await esc(); await esc()
+                await try_(n, f)
+            async def bit():
+                b = tid("bitacora-form"); await b.scroll_into_view_if_needed()
+                await page.fill('[data-testid="bitacora-text"]', "Se coordinó con la tienda CEACA la instalación de 4 cajas para el jueves.")
+                await shot("pd_15_bitacora", tid("bitacora-tabs").locator("xpath=ancestor::div[contains(@class,'rounded')][1]"))
+            await try_("bit", bit)
+            async def ser():
+                s = tid("pinpad-serials-section"); await s.scroll_into_view_if_needed(); await shot("pd_16_seriales", s)
+            await try_("ser", ser)
+            async def vt():
+                s = tid("vtid-section"); await s.scroll_into_view_if_needed(); await shot("pd_17_vtid", s)
+            await try_("vt", vt)
+            await go(f"/projects/{P2}", '[data-testid="project-detail-page"]'); await page.wait_for_timeout(3000)
+            await shot("pd_18_detalle_gateway")
+
+        Q_ENV, Q_BOR, Q_APR = "quo_634603d0a2fe", "quo_fef4c4f550a5", "quo_2c94995d49ab"
+
+        @step
+        async def quotes():
+            await go("/quotes", '[data-testid="quotes-page"]'); await page.wait_for_timeout(2500)
+            await shot("q_01_lista")
+            await try_("kpi", lambda: shot("q_02_kpis", tid("quotes-kpi-cards")))
+            await try_("filt", lambda: shot("q_03_filtros", tid("quote-filters")))
+            await try_("step", lambda: shot("q_04_fila", tid(f"quote-row-{Q_APR}")))
+            await tid("create-quote-button").click(); await page.wait_for_timeout(800)
+            await shot("q_05_nuevo_menu")
+            await tid("new-impl-pyme").click(); await page.wait_for_timeout(1500)
+            await dshot("q_06_wizard_inicio")
+            await tid("select-quote-type").click(); await page.wait_for_timeout(700); await shot("q_07_tipos")
+            await page.get_by_role("option", name="VPOS").first.click(); await page.wait_for_timeout(1000)
+            await tid("select-pricing-model").click(); await page.wait_for_timeout(700); await shot("q_08_modelo_precios")
+            await page.get_by_role("option").first.click(); await page.wait_for_timeout(800)
+            await tid("scope-level-RIF").click(); await page.wait_for_timeout(1000)
+            await page.fill('[data-testid="scope-rifs-search"]', "TODOHOGAR VISTAMAR"); await page.wait_for_timeout(900)
+            await tid("scope-rifs-check-cli_f46d67bcc1cc").click(); await page.wait_for_timeout(2500)
+            await shot("q_09_alcance", tid("quote-scope-selector"))
+            await tid("sponsor-type-BANCO").click(); await page.wait_for_timeout(1200)
+            await dshot("q_10_banco_patrocinante")
+            await tid("sponsor-bank-modal-option-bnk_c970e2dfc93d").click(); await page.wait_for_timeout(1200)
+            await shot("q_11_parametros", tid("sponsor-type-block").locator("xpath=ancestor::div[contains(@class,'rounded')][2]"))
+            await tid("select-integrator").click(); await page.wait_for_timeout(700)
+            await page.get_by_role("option").nth(2).click(); await page.wait_for_timeout(1200)
+            try: await pick("select-pinpad", 0)
+            except Exception: pass
+            await shot("q_12_integracion", tid("select-integrator").locator("xpath=ancestor::div[contains(@class,'rounded')][1]"))
+            async def bank():
+                await tid("select-bank").scroll_into_view_if_needed(); await pick("select-bank", name="Banco Mercantil")
+                await tid("multi-product-trigger").click(); await page.wait_for_timeout(1000); await shot("q_13_productos")
+                opts = page.locator('[role="option"], [cmdk-item]')
+                for i in range(min(2, await opts.count())): await opts.nth(i).click(); await page.wait_for_timeout(300)
+                await page.keyboard.press("Escape"); await page.wait_for_timeout(800)
+                await shot("q_14_banco_producto", tid("select-bank").locator("xpath=ancestor::div[contains(@class,'rounded')][1]"))
+            await try_("bank", bank)
+            async def setup():
+                s = tid("descuento-setup-input"); await s.scroll_into_view_if_needed(); await page.wait_for_timeout(600)
+                await shot("q_15_setup", s.locator("xpath=ancestor::div[contains(@class,'rounded')][2]"))
+            await try_("setup", setup)
+            async def rec():
+                s = tid("descuento-recurrente-input"); await s.scroll_into_view_if_needed(); await page.wait_for_timeout(600)
+                await shot("q_16_recurrentes", s.locator("xpath=ancestor::div[contains(@class,'rounded')][2]"))
+            await try_("rec", rec)
+            async def tot():
+                s = tid("grand-total-section"); await s.scroll_into_view_if_needed(); await page.wait_for_timeout(600)
+                await shot("q_17_totales", s)
+                await tid("submit-quote-button").scroll_into_view_if_needed(); await page.wait_for_timeout(500)
+                await dshot("q_18_resumen_guardar")
+            await try_("tot", tot)
+            await esc(); await esc()
+            for qid, n in [(Q_BOR, "q_19_menu_borrador"), (Q_ENV, "q_20_menu_enviada"), (Q_APR, "q_21_menu_aprobada")]:
+                async def menu(qid=qid, n=n):
+                    await go("/quotes", '[data-testid="quotes-page"]'); await page.wait_for_timeout(2000)
+                    await tid(f"quote-actions-{qid}").click(); await page.wait_for_timeout(900); await shot(n)
+                await try_(n, menu)
+            for qid, label, n in [(Q_BOR, "Enviar al Cliente", "q_22_enviar_cliente"), (Q_ENV, "Aprobación", "q_23_aprobacion"),
+                                  (Q_APR, "Enviar a Implementación", "q_24_enviar_impl"), (Q_APR, "Ver PDF", "q_25_pdf")]:
+                async def act(qid=qid, label=label, n=n):
+                    await go("/quotes", '[data-testid="quotes-page"]'); await page.wait_for_timeout(2000)
+                    await tid(f"quote-actions-{qid}").click(); await page.wait_for_timeout(800)
+                    await page.get_by_role("menuitem").filter(has_text=label).first.click(); await page.wait_for_timeout(2500)
+                    await dshot(n); await esc(); await esc()
+                await try_(n, act)
+
+        @step
+        async def extra2():
+            async def bit():
+                f = tid("bitacora-form"); await f.scroll_into_view_if_needed()
+                await page.fill('[data-testid="bitacora-text"]', "Se coordinó con la tienda CEACA la instalación de 4 cajas para el jueves.")
+                await shot("pd_15_bitacora", f)
+                await shot("pd_15b_bitacora_lista", tid("bitacora-list"))
+            await go("/quotes", '[data-testid="quotes-page"]'); await page.wait_for_timeout(2000)
+            await tid("create-quote-button").click(); await page.wait_for_timeout(800)
+            await tid("new-impl-pyme").click(); await page.wait_for_timeout(1500)
+            await tid("select-quote-type").click(); await page.wait_for_timeout(600)
+            await page.get_by_role("option", name="VPOS").first.click(); await page.wait_for_timeout(900)
+            await tid("select-pricing-model").click(); await page.wait_for_timeout(600)
+            await page.get_by_role("option").first.click(); await page.wait_for_timeout(700)
+            await tid("scope-level-RIF").click(); await page.wait_for_timeout(900)
+            await page.fill('[data-testid="scope-rifs-search"]', "TODOHOGAR VISTAMAR"); await page.wait_for_timeout(900)
+            await tid("scope-rifs-check-cli_f46d67bcc1cc").click(); await page.wait_for_timeout(2500)
+            await tid("sponsor-type-BANCO").click(); await page.wait_for_timeout(1200)
+            await tid("sponsor-bank-modal-option-bnk_c970e2dfc93d").click(); await page.wait_for_timeout(1200)
+            await tid("select-integrator").click(); await page.wait_for_timeout(700)
+            await page.get_by_role("option").nth(2).click(); await page.wait_for_timeout(1200)
+            async def bank():
+                await tid("select-bank").scroll_into_view_if_needed(); await pick("select-bank", name="Banco Mercantil")
+                await tid("multi-product-trigger").click(); await page.wait_for_timeout(1000)
+                await tid("multi-product-select-all").click(); await page.wait_for_timeout(500)
+                await tid("multi-product-add-btn").click(); await page.wait_for_timeout(2000)
+                await tid("select-bank").evaluate("e => e.scrollIntoView({block:'start'})"); await page.wait_for_timeout(700)
+                await shot("q_14_banco_producto")
+            await try_("bank", bank)
+            for t, n in [("descuento-setup-input", "q_15_setup"), ("descuento-recurrente-input", "q_16_recurrentes"),
+                         ("grand-total-section", "q_17_totales"), ("submit-quote-button", "q_18_resumen_guardar")]:
+                async def f(t=t, n=n):
+                    await tid(t).evaluate("e => e.scrollIntoView({block:'end'})"); await page.wait_for_timeout(800)
+                    await shot(n)
+                await try_(n, f)
+
         for s in steps:
             if ONLY and s.__name__ not in ONLY:
                 continue
