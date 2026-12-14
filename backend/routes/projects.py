@@ -3609,7 +3609,9 @@ async def generate_vtids(project_id: str, body: VTIDGenerateRequest, authorizati
     else:
         # TIENDA ÚNICA: generar a nivel de proyecto
         services = project.get("services", [])
-        total_boxes = max((s.get("cantidad_cajas", 0) for s in services), default=0) if services else 0
+        total_boxes = max((s.get("cantidad_cajas") or 0 for s in services), default=0)
+        # Proyectos Directos guardan las cajas a nivel de proyecto (box_count), no en services.
+        total_boxes = total_boxes or int(project.get("box_count") or project.get("cantidad_cajas") or 0)
         if total_boxes <= 0:
             raise HTTPException(status_code=400, detail="El proyecto no tiene cajas registradas.")
 
