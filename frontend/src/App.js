@@ -50,6 +50,7 @@ import ServersCatalog from './pages/ServersCatalog';
 import Referentes from './pages/Referentes';
 import ProductosIntegracion from './pages/ProductosIntegracion';
 import Manuals from './pages/Manuals';
+import { HelpButton } from './components/HelpButton';
 import MediosPago from './pages/MediosPago';
 import Integrators from './pages/Integrators';
 import Quotes from './pages/Quotes';
@@ -399,6 +400,7 @@ function App() {
           <GlobalUnreadBanner />
           <DirectMessageAlert />
           <ProjectChatAlert />
+          <HelpButton />
           <AppToaster />
         </UnreadMessagesProvider>
       </BrowserRouter>

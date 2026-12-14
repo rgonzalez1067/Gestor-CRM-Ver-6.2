@@ -517,6 +517,109 @@ async def main():
                     await shot(n)
                 await try_(n, f)
 
+        @step
+        async def equip():
+            await go("/quotes", '[data-testid="quotes-page"]'); await page.wait_for_timeout(2000)
+            await tid("create-equipment-quote-button").click(); await page.wait_for_timeout(800)
+            await shot("e_01_menu")
+            await tid("new-equipment-pyme").click(); await page.wait_for_timeout(1500)
+            await tid("equipment-select-client").click(); await page.wait_for_timeout(800)
+            await page.locator('[data-testid="equipment-client-search-input"]').press_sequentially("TODOHOGAR VISTAMAR", delay=40); await page.wait_for_timeout(2500)
+            await shot("e_01b_buscar_cliente")
+            await page.get_by_role("option").filter(has_text="TODOHOGAR VISTAMAR").first.click(); await page.wait_for_timeout(1000)
+            await dshot("e_02_paso1")
+            await tid("equipment-step1-next").click(); await page.wait_for_timeout(1200)
+            await dshot("e_03_paso2")
+            await tid("equipment-category-verifone").click(); await page.wait_for_timeout(1000)
+            await tid("equipment-step2-next").click(); await page.wait_for_timeout(2500)
+            await dshot("e_04_paso3")
+            adds = page.locator('[data-testid^="equipment-add-"]')
+            for i in range(min(2, await adds.count())):
+                await adds.nth(i).click(); await page.wait_for_timeout(600)
+            try: await page.fill('[data-testid="equipment-quantity-0"]', "3"); await page.wait_for_timeout(600)
+            except Exception: pass
+            await dshot("e_05_items")
+            async def tot():
+                await tid("equipment-total").evaluate("e => e.scrollIntoView({block:'center'})"); await page.wait_for_timeout(600)
+                await dshot("e_06_totales")
+                await tid("equipment-confirm-btn").click(); await page.wait_for_timeout(1200)
+                await dshot("e_07_confirmar"); await tid("equipment-confirm-cancel").click(); await page.wait_for_timeout(600)
+            await try_("tot", tot)
+            await esc(); await esc()
+            async def menu():
+                await go("/quotes", '[data-testid="quotes-page"]'); await page.wait_for_timeout(2000)
+                await tid("quote-actions-quo_0a9815e2a565").click(); await page.wait_for_timeout(900); await shot("e_08_menu_equipos")
+                await tid("preassign-btn-quo_0a9815e2a565").click(); await page.wait_for_timeout(2000); await dshot("e_09_preasignar"); await esc()
+            await try_("menu", menu)
+            async def deliver():
+                await go("/quotes", '[data-testid="quotes-page"]'); await page.wait_for_timeout(2000)
+                await tid("quote-actions-quo_0a9815e2a565").click(); await page.wait_for_timeout(800)
+                await page.get_by_role("menuitem").filter(has_text="Entrega").first.click(); await page.wait_for_timeout(2000); await dshot("e_10_entrega"); await esc()
+            await try_("deliver", deliver)
+
+        @step
+        async def repair():
+            await go("/quotes", '[data-testid="quotes-page"]'); await page.wait_for_timeout(2000)
+            await tid("create-repair-quote-button").click(); await page.wait_for_timeout(1500)
+            await tid("equipment-select-client").click(); await page.wait_for_timeout(800)
+            await page.locator('[data-testid="equipment-client-search-input"]').press_sequentially("J410064315", delay=40); await page.wait_for_timeout(2500)
+            await shot("r_00_buscar_cliente")
+            await page.get_by_role("option").filter(has_text="J410064315").first.click(); await page.wait_for_timeout(1000)
+            await dshot("r_01_paso1")
+            await tid("equipment-step1-next").click(); await page.wait_for_timeout(1500)
+            if await tid("equipment-category-reparacion").count():
+                await tid("equipment-category-reparacion").click(); await page.wait_for_timeout(2000)
+            await dshot("r_02_equipos_recibidos")
+            await page.get_by_text("Equipos en Taller", exact=True).first.click(); await page.wait_for_timeout(2000)
+            eqs = page.locator('[data-testid^="taller-equipo-"]')
+            for i in range(min(3, await eqs.count())):
+                await eqs.nth(i).click(); await page.wait_for_timeout(300)
+            try: await page.fill('textarea[placeholder^="Describa el problema"]', "Equipos no encienden; revisar fuente y pantalla.")
+            except Exception: pass
+            await dshot("r_03_seleccion")
+            await tid("equipment-step2-next").click(); await page.wait_for_timeout(2500)
+            await dshot("r_03b_paso3")
+            adds = page.locator('[data-testid^="equipment-add-"]')
+            if await adds.count(): await adds.first.click(); await page.wait_for_timeout(800)
+            await dshot("r_03c_items")
+            async def low():
+                await tid("equipment-total").evaluate("e => e.scrollIntoView({block:'center'})"); await page.wait_for_timeout(600); await dshot("r_04_totales")
+            await try_("low", low)
+            await esc(); await esc()
+            await go("/taller-recepcion", '[data-testid="taller-recepcion-page"]'); await page.wait_for_timeout(1500)
+            await shot("r_05_recepcion_vacia")
+            await page.fill('[data-testid="recepcion-client-search"]', "DELIPLAZA"); await page.wait_for_timeout(2000)
+            await page.locator('[data-testid^="recepcion-client-option-"]').first.click(); await page.wait_for_timeout(1500)
+            async def row():
+                await pick("recepcion-model-select-0", 0)
+                await page.fill('[data-testid="recepcion-serial-input-0"]', "SN-DEMO-0001"); await page.keyboard.press("Enter"); await page.wait_for_timeout(400)
+                await page.fill('[data-testid="recepcion-serial-input-0"]', "SN-DEMO-0002"); await page.keyboard.press("Enter"); await page.wait_for_timeout(400)
+            await try_("row", row)
+            try: await page.fill('[data-testid="recepcion-detalles-input"]', "Equipos llegaron con caja dañada; prioridad alta.")
+            except Exception: pass
+            await shot("r_06_recepcion_llena")
+            async def rev():
+                await tid("recepcion-review-btn").click(); await page.wait_for_timeout(1500)
+                await shot("r_07_recepcion_resumen", tid("recepcion-summary-dialog")); await esc()
+            await try_("rev", rev)
+            await go("/taller-equipos", '[data-testid="stat-total"]'); await page.wait_for_timeout(2500)
+            await shot("r_08_consulta_taller")
+            async def ed():
+                await page.locator('[data-testid^="edit-status-taller-"]').first.click(); await page.wait_for_timeout(1200)
+                await shot("r_09_cambiar_estatus", tid("status-edit-modal")); await esc()
+            await try_("ed", ed)
+            async def hist():
+                await page.locator('[data-testid^="serial-link-"]').first.click(); await page.wait_for_timeout(1500)
+                await shot("r_10_historial", tid("historial-modal")); await esc()
+            await try_("hist", hist)
+            await go("/taller-auditoria", '[data-testid="taller-audit-page"]'); await page.wait_for_timeout(1500)
+            try: await tid("audit-run-btn").click(); await page.wait_for_timeout(4000)
+            except Exception: pass
+            await shot("r_11_auditoria")
+            await go("/quotes", '[data-testid="quotes-page"]'); await page.wait_for_timeout(2500)
+            await tid("screen-help-btn").click(); await page.wait_for_timeout(800)
+            await shot("h_01_ayuda")
+
         for s in steps:
             if ONLY and s.__name__ not in ONLY:
                 continue
