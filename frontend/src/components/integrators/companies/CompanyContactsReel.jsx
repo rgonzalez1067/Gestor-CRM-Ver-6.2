@@ -2,6 +2,7 @@ import { Input } from '../../ui/input';
 import { Button } from '../../ui/button';
 import { Plus, X, Contact as ContactIcon } from 'lucide-react';
 import { ContactRoleSelect } from '../ContactRoleSelect';
+import { CompanyContactsExcel } from './CompanyContactsExcel';
 export const emptyCompanyContact = () => ({ contact_id: '', full_name: '', phone: '', email: '', role: '' });
 
 export const CompanyContactsReel = ({ contacts, onChange }) => {
@@ -13,9 +14,12 @@ export const CompanyContactsReel = ({ contacts, onChange }) => {
           <ContactIcon size={15} /> Reel de Contactos Corporativos <span className="text-red-500">*</span>
           <span className="text-[11px] font-normal text-slate-400">(mínimo 1)</span>
         </h3>
-        <Button type="button" size="sm" variant="outline" onClick={() => onChange([...contacts, emptyCompanyContact()])} data-testid="company-add-contact-btn">
-          <Plus size={14} className="mr-1" /> Agregar Contacto
-        </Button>
+        <div className="flex items-center gap-2">
+          <CompanyContactsExcel contacts={contacts} onChange={onChange} />
+          <Button type="button" size="sm" variant="outline" onClick={() => onChange([...contacts, emptyCompanyContact()])} data-testid="company-add-contact-btn">
+            <Plus size={14} className="mr-1" /> Agregar Contacto
+          </Button>
+        </div>
       </div>
       {contacts.length === 0 && <p className="text-xs text-slate-400" data-testid="company-contacts-empty">Sin contactos registrados.</p>}
       <div className="space-y-2">
