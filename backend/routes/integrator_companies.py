@@ -237,6 +237,31 @@ async def delete_company(empresa_id: str, authorization: Optional[str] = Header(
     return {"message": "Empresa Integradora eliminada"}
 
 
+@router.post("/integrator-companies/parse-rif")
+async def parse_company_rif(file: UploadFile = File(...), authorization: Optional[str] = Header(None)):
+    """Escanea el RIF (PDF/imagen) y devuelve RIF, razón social y dirección fiscal."""
+    from routes.clients import ALLOWED_RIF_EXTENSIONS, extract_text_from_image, extract_text_from_pdf, parse_rif_data
+    await require_permission(authorization, "integradores", "edit")
+    ext = os.path.splitext(file.filename or "")[1].lower()
+    if ext not in ALLOWED_RIF_EXTENSIONS:
+        raise HTTPException(400, "Formato no soportado. Use PDF, JPG o PNG")
+    content = await file.read()
+    try:
+        text = extract_text_from_pdf(content) if ext == ".pdf" else extract_text_from_image(content)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(400, f"Error al procesar el documento: {e}")
+    data = parse_rif_data(text)
+    digits = re.sub(r"[^0-9]", "", data.get("rif") or "")
+    dupes = []
+    if len(digits) >= 8:
+        dupes = await db[COLL].find(
+            {"rif": {"$regex": digits[-8:]}}, {"_id": 0, "empresa_id": 1, "razon_social": 1, "rif": 1}).to_list(10)
+    return {**data, "existing_companies": dupes}
+
+
+
 @router.post("/integrator-companies/{empresa_id}/rif-document")
 async def upload_rif_document(empresa_id: str, file: UploadFile = File(...), authorization: Optional[str] = Header(None)):
     user = await require_permission(authorization, "integradores", "edit")

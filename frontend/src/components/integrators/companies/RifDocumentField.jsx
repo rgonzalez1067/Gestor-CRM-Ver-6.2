@@ -12,7 +12,7 @@ export const fetchRifBlob = async (empresaId) => {
   return URL.createObjectURL(res.data);
 };
 
-export const RifDocumentField = ({ empresaId, filename, pendingFile, onPick }) => {
+export const RifDocumentField = ({ empresaId, filename, pendingFile, onPick, scanning }) => {
   const inputRef = useRef(null);
   const [preview, setPreview] = useState(null);
 
@@ -42,13 +42,14 @@ export const RifDocumentField = ({ empresaId, filename, pendingFile, onPick }) =
     <div className="rounded-lg border border-dashed border-slate-300 p-3 flex items-center gap-3 flex-wrap" data-testid="rif-document-field">
       <ScanLine size={18} className="text-brand-blue-600" />
       <div className="flex-1 min-w-[160px]">
-        <p className="text-xs font-semibold text-slate-700">Documento RIF Escaneado <span className="font-normal text-slate-400">(PDF / JPG / PNG)</span></p>
+        <p className="text-xs font-semibold text-slate-700">Documento RIF Escaneado <span className="font-normal text-slate-400">(PDF / JPG / PNG · completa RIF y Dirección Fiscal)</span></p>
+        {scanning && <p className="text-xs text-brand-blue-600 animate-pulse" data-testid="rif-document-scanning">Escaneando RIF…</p>}
         <p className="text-xs text-slate-500 truncate" data-testid="rif-document-name">
           {shown ? <><FileText size={12} className="inline mr-1" />{shown}{pendingFile && <span className="ml-1 text-amber-600">(se cargará al guardar)</span>}</> : 'Sin documento cargado'}
         </p>
       </div>
       <input ref={inputRef} type="file" accept={ACCEPT} className="hidden" onChange={pick} data-testid="rif-document-input" />
-      <Button type="button" size="sm" variant="outline" onClick={() => inputRef.current?.click()} data-testid="rif-document-upload-btn">{shown ? 'Reemplazar' : 'Cargar RIF'}</Button>
+      <Button type="button" size="sm" variant="outline" onClick={() => inputRef.current?.click()} disabled={scanning} data-testid="rif-document-upload-btn">{shown ? 'Reemplazar' : 'Cargar RIF'}</Button>
       {pendingFile && <Button type="button" size="sm" variant="ghost" className="text-red-500" onClick={() => onPick(null)} data-testid="rif-document-clear-btn"><X size={14} /></Button>}
       {shown && <Button type="button" size="sm" variant="outline" onClick={openPreview} data-testid="rif-document-preview-btn"><Eye size={14} className="mr-1" />Ver</Button>}
       {filename && !pendingFile && <Button type="button" size="sm" variant="outline" onClick={download} data-testid="rif-document-download-btn"><Download size={14} className="mr-1" />Descargar</Button>}

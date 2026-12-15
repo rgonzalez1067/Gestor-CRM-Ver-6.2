@@ -42,6 +42,7 @@ export const CompanyFormDialog = ({ open, onOpenChange, company, onSaved }) => {
   const [form, setForm] = useState(blank);
   const [file, setFile] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [scanning, setScanning] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -54,6 +55,22 @@ export const CompanyFormDialog = ({ open, onOpenChange, company, onSaved }) => {
   }, [open, company]);
 
   const set = (patch) => setForm(prev => ({ ...prev, ...patch }));
+  const pickRif = async (f) => {
+    setFile(f);
+    if (!f) return;
+    setScanning(true);
+    try {
+      const fd = new FormData(); fd.append('file', f);
+      const { data } = await api.post('/integrator-companies/parse-rif', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+      const raw = (data.rif || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const rif = raw.length === 10 ? `${raw[0]}-${raw.slice(1, 9)}-${raw[9]}` : raw;
+      set({ rif, direccion_fiscal: data.address || form.direccion_fiscal, ...(rif && { tipo_persona: 'VE'.includes(rif[0]) ? 'Natural' : 'Jurídica' }) });
+      const other = (data.existing_companies || []).find(c => c.empresa_id !== company?.empresa_id);
+      if (other) toast.warning(`El RIF ${rif} ya está registrado en "${other.razon_social}"`);
+      else toast.success('RIF escaneado: se completaron el RIF y la Dirección Fiscal');
+    } catch (e) { toast.error(e.response?.data?.detail || 'No se pudieron leer los datos del RIF; complete los campos manualmente'); }
+    finally { setScanning(false); }
+  };
   const save = async () => {
     const err = validate(form);
     if (err) { toast.error(err); return; }
@@ -86,7 +103,7 @@ export const CompanyFormDialog = ({ open, onOpenChange, company, onSaved }) => {
           </div>
           <div><Label>Dirección Fiscal *</Label>
             <Textarea rows={2} value={form.direccion_fiscal} onChange={e => set({ direccion_fiscal: e.target.value })} placeholder="Domicilio tributario completo" data-testid="company-direccion" /></div>
-          <RifDocumentField empresaId={company?.empresa_id} filename={company?.rif_document_filename} pendingFile={file} onPick={setFile} />
+          <RifDocumentField empresaId={company?.empresa_id} filename={company?.rif_document_filename} pendingFile={file} onPick={pickRif} scanning={scanning} />
           <CompanyContactsReel contacts={form.contacts} onChange={(contacts) => set({ contacts })} />
         </div>
         <DialogFooter>
