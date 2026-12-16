@@ -275,13 +275,13 @@ async def get_integrations_summary(group_by: str = "phase", authorization: Optio
             groups[key]["items"].append({"integrator_id": intg['integrator_id'], "name": intg['name'], "app_name": intg.get('app_name', ''), "integration_modality": intg.get('integration_modality', ''), "integrator_status": intg.get('integrator_status', ''), "integration_phase": intg.get('integration_phase', ''), "gestor": intg.get('gestor', '')})
     elif group_by == "product":
         for intg in integrators:
-            for sid, status in (intg.get('certifications') or {}).items():
-                if status in ('C', 'P'):
+            for sid, cstat in (intg.get('certifications') or {}).items():
+                if cstat in ('C', 'P'):
                     pname = service_map.get(sid, sid)
                     groups.setdefault(pname, {"label": pname, "count": 0, "certified": 0, "pending": 0, "items": []})
                     groups[pname]["count"] += 1
-                    groups[pname]["certified" if status == 'C' else "pending"] += 1
-                    groups[pname]["items"].append({"integrator_id": intg['integrator_id'], "name": intg['name'], "status": status, "integration_phase": intg.get('integration_phase', '')})
+                    groups[pname]["certified" if cstat == 'C' else "pending"] += 1
+                    groups[pname]["items"].append({"integrator_id": intg['integrator_id'], "name": intg['name'], "status": cstat, "integration_phase": intg.get('integration_phase', '')})
     elif group_by == "modality":
         for intg in integrators:
             key = intg.get('integration_modality') or 'Sin modalidad'

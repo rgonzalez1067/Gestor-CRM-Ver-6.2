@@ -9,7 +9,7 @@ from services.rif_formatter import format_rif
 from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Frame, PageTemplate, BaseDocTemplate, PageBreak, KeepTogether
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Frame, PageTemplate, BaseDocTemplate, PageBreak, KeepTogether, KeepInFrame
 from services.project_features_pdf import has_features, features_flowables
 from reportlab.lib.units import inch, cm, mm
 from reportlab.pdfgen import canvas as canvas_module
@@ -245,7 +245,8 @@ class DynamicQuotePDFGenerator:
         usable_w = self.page_width - 2 * self.margin
         cover_accent = colors.HexColor("#D4A017")  # dorado Gestor - CRM
 
-        tight = self._cover_scope_block_needed()
+        n_rows = len(info_pairs) + (1 if self.data.cliente_sucursal and len(self._cover_scope_rifs()) <= 1 else 0)
+        tight = self._cover_scope_block_needed() or n_rows >= 7
         # 1) Espaciado superior tras el encabezado del logo
         elements.append(Spacer(1, 8 if tight else 30))
 
@@ -290,7 +291,7 @@ class DynamicQuotePDFGenerator:
         ]))
         elements.append(accent)
 
-        elements.append(Spacer(1, 18 if self._cover_scope_block_needed() else 32))
+        elements.append(Spacer(1, 18 if tight else 32))
 
         # 4) Encabezado de la sección de datos
         section_label_style = ParagraphStyle(
@@ -330,8 +331,8 @@ class DynamicQuotePDFGenerator:
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
             ('LEFTPADDING', (0, 0), (-1, -1), 14),
             ('RIGHTPADDING', (0, 0), (-1, -1), 14),
-            ('TOPPADDING', (0, 0), (-1, -1), 6 if (compact or self._cover_scope_block_needed()) else 9),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 6 if (compact or self._cover_scope_block_needed()) else 9),
+            ('TOPPADDING', (0, 0), (-1, -1), 6 if (compact or tight) else 9),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 6 if (compact or tight) else 9),
             ('LINEBELOW', (0, 0), (-1, -2), 0.5, colors.HexColor("#E2E8F0")),
             ('BOX', (0, 0), (-1, -1), 0.75, colors.HexColor("#CBD5E1")),
             ('LINEBEFORE', (0, 0), (0, -1), 3, self.COLOR_AZUL),
@@ -349,7 +350,7 @@ class DynamicQuotePDFGenerator:
             elements.append(Spacer(1, 12))
             elements.extend(scope_block)
 
-        elements.append(Spacer(1, 10 if scope_block else 28))
+        elements.append(Spacer(1, 10 if (scope_block or tight) else 28))
 
         # 6) Tarjeta inferior: # Cotización + Fecha (2 columnas)
         meta_label = ParagraphStyle(
@@ -442,8 +443,9 @@ class DynamicQuotePDFGenerator:
             seal_style,
         ))
 
-        elements.append(PageBreak())
-        return elements
+        # Portada siempre en 1 página: si el contenido excede el marco (100/60 pt de márgenes), se reduce proporcionalmente.
+        frame_h = self.page_height - 100 - 60 - 14
+        return [KeepInFrame(usable_w, frame_h, elements, mode='shrink'), PageBreak()]
 
     def _cover_scope_rifs(self):
         """RIFs del alcance (Marca → RIF → Sucursales) para la portada."""
