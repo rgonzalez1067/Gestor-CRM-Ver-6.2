@@ -531,6 +531,13 @@ export const Quotes = () => {
     if (quoteData.cantidad_bancos !== loadedBanksCount) setQuoteData(prev => ({ ...prev, cantidad_bancos: loadedBanksCount }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadedBanksCount, quoteData.cantidad_bancos_manual]);
+  // Al terminar de cargar una edición, un valor guardado distinto al conteo se marca como manual.
+  useEffect(() => {
+    if (!isLoadingEdit && loadedBanksCount && quoteData.cantidad_bancos && quoteData.cantidad_bancos !== loadedBanksCount && !quoteData.cantidad_bancos_manual) {
+      setQuoteData(prev => ({ ...prev, cantidad_bancos_manual: true }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoadingEdit]);
 
 
   // Productos CORE (Tarjetas) — disparan tarifa plana (techo) en items con autoTariff

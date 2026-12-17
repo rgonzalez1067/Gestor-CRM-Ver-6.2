@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only test of the automatic Bancos/Entes header field in Cotizaciones (/quotes), as qa.integradores (admin). Tested VPOS (Pyme) end to end, including save and edit, plus MPOS and MPOS (Imple + POS). All requested behaviours pass. The field starts at 1 with the hint 'auto: según bancos cargados'. One bank with 3 payment methods gives 1, not 3. A second bank gives 2. Removing all payment methods of one bank goes back to 1. Typing 5 keeps 5 after another bank is added, and the hint becomes 'manual · recalcular (2)'. Clicking recalcular sets the value to 2 and returns to auto. A third bank in auto mode gives 3. The 'Suscripción PDV/Banco' setup row, which inherits Bancos, follows the header (1 -> 3). The saved quote stored cantidad_bancos=3 (checked in the DB). For the edit test I set the saved value to 7 in the DB on my own test quote, then opened it with Modificar > Nueva versión. It kept 7 after 3 seconds, while 3 banks are loaded. Removing one bank set the value to 2, which is expected. MPOS and MPOS (Imple + POS) give the same results: 1 -> 1 bank -> 2 banks -> manual 4 -> recalcular -> 2. MPOS and MPOS (Imple + POS) quotes were not saved. No real defects found; only minor UX notes.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "QuoteWizardDialog Bancos/Entes hint (edit mode)", "issue": "When an existing quote whose saved cantidad_bancos differs from the number of loaded banks is opened for edit, the hint says 'auto · 3 banco(s) cargado(s)' while the field shows 7. The value is correctly kept, but the label is misleading. Suggestion: on edit load, set cantidad_bancos_manual = (saved value !== distinct banks) so the hint shows 'manual · recalcular (n)'.", "selector": "[data-testid='cantidad-bancos-hint']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Quote wizard header (Parámetros de la Cotización)", "issues": ["The hint next to the 'Bancos/Entes' label wraps onto 2 lines, which pushes the Bancos/Entes input about 16px below the Tipo / Modelo / Nro de Cajas inputs, so the row is not aligned. Suggestion: put the hint under the input, or give it whitespace-nowrap / a smaller width."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "(Low) Edit mode: when the saved cantidad_bancos differs from the distinct bank count, start in manual mode so the hint matches the value.",
+    "(Low) Fix the vertical misalignment of the Bancos/Entes input caused by the 2-line hint."
+  ],
+  "critical_code_review_comments": [
+    "Quotes.jsx L528-533: the effect returns when loadedBanksCount is 0, so removing every payment method leaves the last value (e.g. 1) instead of resetting. This is acceptable, but note it.",
+    "Quotes.jsx L500-525: the existing autoBancos row 'Configuración Medio de Pago / Banco en MServer, por PDV' still counts payment methods (additional_items.length), not banks. With 3 banks and 15 payment methods it shows 15. It probably counts per payment method on purpose; confirm with the business that this is intended.",
+    "The Bancos/Entes hint is computed twice: as loadedBanksCount in Quotes.jsx and again inline in QuoteWizardDialog.jsx. Pass loadedBanksCount down as a prop to avoid the duplication.",
+    "The manual flag survives a quote-type change inside the same wizard (setQuoteData spreads quoteData). It is reset by openWizard. This is acceptable.",
+    "Observation outside this feature: the new quote was numbered COT-2026-12-026-PYME although 027..098 already exist, so the numbering seems to fill gaps. Check that this is intended."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100% of requested scenarios"},
+  "seed_data_creation": "Created and saved 1 quote, quo_1a4686fe3470 / COT-2026-12-026-PYME (VPOS, client FARMACIA EL CARMEN I C.A). Its cantidad_bancos was set to 7 in the DB for the edit test, and the quote was then deleted by quote_id (deletedCount=1). No other collections referenced it. The edit dialog was closed without saving, so no new version was created. MPOS and MPOS (Imple + POS) wizards were closed without saving.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in through the /login form (auth-email + password, Enter). Path: /quotes > create-quote-button > new-impl-pyme > select-quote-type. VPOS: choose select-pricing-model; MPOS and MPOS (Imple + POS) have a fixed pricing model. Then scope-level-RIF > scope-rifs-search 'FARMACIA EL CARMEN' > first scope-rifs-check-* > sponsor-type-CLIENTE (single RIF picked automatically). For MPOS (Imple + POS), select-pinpad is required. Then select-integrator: first option is 'Sin integrador'. Banks: select-bank option by name, then multi-product-trigger > multi-product-select-all > multi-product-add-btn. Remove rows with 'tr:has-text(\"<bank>\") [data-testid^=additional-remove-]'. Edit: quote-actions-{id} > modify-quote-btn-{id} > modify-choice-new-version > impl-justification-input (at least 20 characters) > impl-confirm-save-btn. The /quotes page can take more than 20s to load; use a 60s wait."
+}
