@@ -524,6 +524,15 @@ export const Quotes = () => {
     }
   }, [quoteData.additional_items.length]);
 
+  // Bancos/Entes del header = cantidad de bancos distintos cargados en Medios de Pago (editable; un valor manual se respeta).
+  const loadedBanksCount = new Set((quoteData.additional_items || []).map(i => i.bank_name).filter(Boolean)).size;
+  useEffect(() => {
+    if (isLoadingEdit || quoteData.cantidad_bancos_manual || !loadedBanksCount) return;
+    if (quoteData.cantidad_bancos !== loadedBanksCount) setQuoteData(prev => ({ ...prev, cantidad_bancos: loadedBanksCount }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadedBanksCount, quoteData.cantidad_bancos_manual]);
+
+
   // Productos CORE (Tarjetas) — disparan tarifa plana (techo) en items con autoTariff
   // Soporta variantes TDC/TDD ↔ TDD/TDC, con/sin acentos y cualquier número de espacios.
   const CORE_PRODUCTS_LOWER = [

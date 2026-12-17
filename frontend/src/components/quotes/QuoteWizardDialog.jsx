@@ -623,14 +623,25 @@ export const QuoteWizardDialog = ({ ctx }) => {
                   </div>
 
                   <div className={isMultiRif ? 'hidden' : ''}>
-                    <Label className="text-sm font-medium text-slate-700 mb-2 block">
+                    <Label className="text-sm font-medium text-slate-700 mb-2 flex items-center justify-between">
                       Bancos/Entes
+                      {(() => {
+                        const n = new Set((quoteData.additional_items || []).map(i => i.bank_name).filter(Boolean)).size;
+                        if (!n) return <span className="text-[10px] font-normal text-slate-400" data-testid="cantidad-bancos-hint">auto: según bancos cargados</span>;
+                        if (!quoteData.cantidad_bancos_manual) return <span className="text-[10px] font-normal text-emerald-600" data-testid="cantidad-bancos-hint">auto · {n} banco(s) cargado(s)</span>;
+                        return (
+                          <button type="button" className="text-[10px] font-normal text-amber-600 hover:underline" title={`Volver al cálculo automático (${n} banco(s) cargado(s))`}
+                            onClick={() => setQuoteData({ ...quoteData, cantidad_bancos_manual: false, cantidad_bancos: n })} data-testid="cantidad-bancos-recalc">
+                            manual · recalcular ({n})
+                          </button>
+                        );
+                      })()}
                     </Label>
                     <Input
                       type="number"
                       min="1"
                       value={quoteData.cantidad_bancos}
-                      onChange={(e) => setQuoteData({ ...quoteData, cantidad_bancos: e.target.value === '' ? '' : parseInt(e.target.value) })}
+                      onChange={(e) => setQuoteData({ ...quoteData, cantidad_bancos_manual: true, cantidad_bancos: e.target.value === '' ? '' : parseInt(e.target.value) })}
                       onBlur={(e) => {
                         if (e.target.value === '' || parseInt(e.target.value) < 1) {
                           setQuoteData({ ...quoteData, cantidad_bancos: 1 });
