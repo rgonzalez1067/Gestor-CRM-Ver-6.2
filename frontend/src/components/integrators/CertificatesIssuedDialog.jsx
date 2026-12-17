@@ -6,6 +6,8 @@ import { Award, Download, FileSpreadsheet, FileText, Loader2, Search } from 'luc
 import { toast } from 'sonner';
 import api from '../../utils/api';
 import { formatDateTime } from '../../utils/dateFormat';
+import { CertificatesChart } from './CertificatesChart';
+import { MonthlyReportSettings } from './MonthlyReportSettings';
 
 const STATUS_CLS = { Vigente: 'bg-emerald-50 text-emerald-700', 'Versión anterior': 'bg-slate-100 text-slate-600', Anulado: 'bg-rose-50 text-rose-700' };
 
@@ -42,7 +44,7 @@ const CertRow = ({ r }) => {
   );
 };
 
-export const CertificatesIssuedDialog = ({ open, onOpenChange }) => {
+export const CertificatesIssuedDialog = ({ open, onOpenChange, isAdmin }) => {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [q, setQ] = useState('');
@@ -74,6 +76,8 @@ export const CertificatesIssuedDialog = ({ open, onOpenChange }) => {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Award size={18} className="text-amber-600" />Certificados Emitidos</DialogTitle>
         </DialogHeader>
+        {open && <CertificatesChart />}
+        {open && <MonthlyReportSettings isAdmin={isAdmin} />}
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-xs text-slate-500">Desde<Input type="date" className="h-8 text-sm w-40" value={from} max={to || undefined} onChange={e => setFrom(e.target.value)} data-testid="certs-issued-from" /></label>
           <label className="text-xs text-slate-500">Hasta<Input type="date" className="h-8 text-sm w-40" value={to} min={from || undefined} onChange={e => setTo(e.target.value)} data-testid="certs-issued-to" /></label>

@@ -489,6 +489,9 @@ def start_scheduler() -> None:
     scheduler.add_job(job_test_environment_expired, CronTrigger(hour=8, minute=25), id="test_env_expired", replace_existing=True)
     # Congelamiento de Proyectos: aviso recurrente de días acumulados (frecuencia configurable en Tiempos/SLA).
     scheduler.add_job(job_project_frozen_recurring, CronTrigger(hour=8, minute=30), id="project_frozen_recurring", replace_existing=True)
+    # Reporte mensual de Certificados Emitidos: día 1 a las 7:00 AM Caracas (mes anterior).
+    from routes.certificates_report import job_monthly_certificates_report
+    scheduler.add_job(job_monthly_certificates_report, CronTrigger(day=1, hour=7, minute=0, timezone="America/Caracas"), id="certs_monthly_report", replace_existing=True)
     scheduler.start()
     logger.info("[scheduler] started with 7 jobs (6 daily + inbox_reminders cada 1 min)")
 

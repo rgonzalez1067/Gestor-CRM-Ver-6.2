@@ -1363,7 +1363,7 @@ export const Integrators = () => {
               )}
               {(isAdmin || hasSpecial('integradores:mass_comm')) && <Button variant="outline" onClick={() => setMassCommChooserOpen(true)} data-testid="mass-comm-btn" className="border-blue-200 text-blue-700 hover:bg-blue-50"><Mail size={16} className="mr-1" />Comunicación Masiva</Button>}
               <Button variant="outline" onClick={() => setCertsIssuedOpen(true)} data-testid="certs-issued-btn" className="border-amber-200 text-amber-700 hover:bg-amber-50"><Award size={16} className="mr-1" />Certificados emitidos</Button>
-              <CertificatesIssuedDialog open={certsIssuedOpen} onOpenChange={setCertsIssuedOpen} />
+              <CertificatesIssuedDialog open={certsIssuedOpen} onOpenChange={setCertsIssuedOpen} isAdmin={isAdmin} />
               {isAdmin && <Button variant="outline" onClick={() => setImportDialogOpen(true)} data-testid="import-integrators-btn"><Upload size={16} className="mr-1" />Importar</Button>}
               <Button variant="outline" onClick={handleExportExcel} data-testid="export-excel-btn"><FileSpreadsheet size={16} className="mr-1" />Excel</Button>
               <Button variant="outline" onClick={handleExportPDF} data-testid="export-pdf-btn"><FileText size={16} className="mr-1" />PDF</Button>
