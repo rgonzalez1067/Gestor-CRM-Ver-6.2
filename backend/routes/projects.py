@@ -1349,8 +1349,18 @@ async def download_ficha_tecnica(project_id: str, authorization: Optional[str] =
     project = await db.projects.find_one({"project_id": project_id}, {"_id": 0})
     if not project:
         raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+    pdf_bytes, safe_num = await build_project_ficha_pdf(project)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="ficha_tecnica_{safe_num}.pdf"'},
+    )
 
+
+async def build_project_ficha_pdf(project: dict):
+    """Ficha Técnica oficial del proyecto (misma versión para descarga y correos). Retorna (pdf_bytes, safe_num)."""
     from services.implementation_pdf import generate_implementation_pdf
+    project_id = project.get("project_id")
 
     def pick(*vals):
         for v in vals:
@@ -1447,11 +1457,7 @@ async def download_ficha_tecnica(project_id: str, authorization: Optional[str] =
 
     pdf_bytes = generate_implementation_pdf(quote_like, client, contacts, branches)
     safe_num = str(quote_like.get("quote_number") or project_id).replace("/", "_").replace(" ", "_")
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="ficha_tecnica_{safe_num}.pdf"'},
-    )
+    return pdf_bytes, safe_num
 
 
 def _render_vars(template_str: str, variables: dict) -> str:

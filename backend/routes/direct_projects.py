@@ -32,7 +32,6 @@ from services.integrator_companies import remember_technicians
 
 from config import db, get_current_user, UPLOADS_DIR
 from routes.quote_transitions import _create_project_from_quote
-from services.implementation_pdf import generate_implementation_pdf
 from services.notification_engine import try_dispatch as engine_try_dispatch
 from services.pdf_storage import save_pdf_dual, get_pdf_from_storage
 
@@ -713,9 +712,10 @@ async def create_direct_project(
     from services.client_hierarchy import implementation_contacts_for, scope_client_ids
     contacts = await implementation_contacts_for(client, scope_client_ids({**synthetic_quote, **project}))
     try:
-        pdf_bytes = generate_implementation_pdf(
-            synthetic_quote_for_pdf, client, contacts, branch_details,
-        )
+        # Misma Ficha Técnica que se descarga desde el proyecto (fuente única).
+        from routes.projects import build_project_ficha_pdf
+        saved_project = await db.projects.find_one({"project_id": project["project_id"]}, {"_id": 0})
+        pdf_bytes, _ = await build_project_ficha_pdf(saved_project)
     except Exception as e:
         logger.warning(f"[direct-projects] PDF generation failed (project ya creado): {e}")
         pdf_bytes = None
