@@ -23,6 +23,7 @@ import { BankMassCommunicationDialog } from '../components/BankMassCommunication
 import PurgeIntegratorsDialog from '../components/PurgeIntegratorsDialog';
 import { CloseRecipientsPicker } from '../components/integrators/CloseRecipientsPicker';
 import { SuspendProjectDialog } from '../components/integrators/SuspendProjectDialog';
+import { CertificatesIssuedDialog } from '../components/integrators/CertificatesIssuedDialog';
 import { CompanyDirectory } from '../components/integrators/companies/CompanyDirectory';
 import { ProductRequestPicker, toggleRequest } from '../components/integrators/apps/ProductRequestPicker';
 import { AppFichaDialog } from '../components/integrators/apps/AppFichaDialog';
@@ -79,6 +80,7 @@ const PHASE_COLORS = {
 };
 
 export const Integrators = () => {
+  const [certsIssuedOpen, setCertsIssuedOpen] = useState(false);
   const { canEdit, canCreate: baseCanCreate, hasSpecial, user: currentUser } = usePermission('integradores');
   // "Crear Proyecto de Integración" también se puede habilitar vía flag proyectos:create
   const canCreate = baseCanCreate || hasSpecial('proyectos:create');
@@ -1360,6 +1362,8 @@ export const Integrators = () => {
                   className="border-rose-200 text-rose-700 hover:bg-rose-50"><Trash2 size={16} className="mr-1" />Vaciar BD</Button>
               )}
               {(isAdmin || hasSpecial('integradores:mass_comm')) && <Button variant="outline" onClick={() => setMassCommChooserOpen(true)} data-testid="mass-comm-btn" className="border-blue-200 text-blue-700 hover:bg-blue-50"><Mail size={16} className="mr-1" />Comunicación Masiva</Button>}
+              <Button variant="outline" onClick={() => setCertsIssuedOpen(true)} data-testid="certs-issued-btn" className="border-amber-200 text-amber-700 hover:bg-amber-50"><Award size={16} className="mr-1" />Certificados emitidos</Button>
+              <CertificatesIssuedDialog open={certsIssuedOpen} onOpenChange={setCertsIssuedOpen} />
               {isAdmin && <Button variant="outline" onClick={() => setImportDialogOpen(true)} data-testid="import-integrators-btn"><Upload size={16} className="mr-1" />Importar</Button>}
               <Button variant="outline" onClick={handleExportExcel} data-testid="export-excel-btn"><FileSpreadsheet size={16} className="mr-1" />Excel</Button>
               <Button variant="outline" onClick={handleExportPDF} data-testid="export-pdf-btn"><FileText size={16} className="mr-1" />PDF</Button>

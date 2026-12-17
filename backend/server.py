@@ -41,6 +41,7 @@ from routes.inventory_temporary import router as inventory_temporary_router
 from routes.initial_contacts import router as initial_contacts_router
 from routes.referentes import router as referentes_router
 from routes.productos_integracion import router as productos_integracion_router
+from routes.certificates_report import router as certificates_report_router
 from routes.integrator_cert_docs import router as integrator_cert_docs_router
 from routes.taller_audit import router as taller_audit_router
 from routes.projects_followup_report import router as projects_followup_router
@@ -449,6 +450,7 @@ api_router.include_router(inventory_temporary_router)
 api_router.include_router(initial_contacts_router)
 api_router.include_router(referentes_router)
 api_router.include_router(productos_integracion_router)
+api_router.include_router(certificates_report_router)
 api_router.include_router(integrator_cert_docs_router)
 from routes.files_backup import router as files_backup_router
 api_router.include_router(files_backup_router)
