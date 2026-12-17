@@ -475,20 +475,20 @@ def start_scheduler() -> None:
         return
     scheduler = AsyncIOScheduler(timezone="America/Caracas")
     # Todos los días a las 8:00 AM Caracas
-    scheduler.add_job(job_taller_over_15_days, CronTrigger(hour=8, minute=0), id="taller_15d", replace_existing=True)
-    scheduler.add_job(job_project_assigned_not_started, CronTrigger(hour=8, minute=5), id="proj_not_started", replace_existing=True)
-    scheduler.add_job(job_project_stalled_5_days, CronTrigger(hour=8, minute=10), id="proj_stalled", replace_existing=True)
-    scheduler.add_job(job_implementer_alerts_due, CronTrigger(hour=8, minute=15), id="impl_alerts_due", replace_existing=True)
+    scheduler.add_job(job_taller_over_15_days, CronTrigger(hour=8, minute=0, timezone="America/Caracas"), id="taller_15d", replace_existing=True)
+    scheduler.add_job(job_project_assigned_not_started, CronTrigger(hour=8, minute=5, timezone="America/Caracas"), id="proj_not_started", replace_existing=True)
+    scheduler.add_job(job_project_stalled_5_days, CronTrigger(hour=8, minute=10, timezone="America/Caracas"), id="proj_stalled", replace_existing=True)
+    scheduler.add_job(job_implementer_alerts_due, CronTrigger(hour=8, minute=15, timezone="America/Caracas"), id="impl_alerts_due", replace_existing=True)
     # Semáforo de Tiempos (SLA) de Proyectos: evalúa transiciones de color y dispara acciones.
     from services.project_sla_engine import job_project_sla_transitions
-    scheduler.add_job(job_project_sla_transitions, CronTrigger(hour=8, minute=20), id="project_sla", replace_existing=True)
+    scheduler.add_job(job_project_sla_transitions, CronTrigger(hour=8, minute=20, timezone="America/Caracas"), id="project_sla", replace_existing=True)
     scheduler.add_job(job_project_sla_transitions, IntervalTrigger(minutes=30), id="project_sla_interval", replace_existing=True)
     # Recuérdame: chequeo frecuente (cada minuto) de vencimientos del Centro de Mensajes.
     scheduler.add_job(job_inbox_reminders_due, IntervalTrigger(minutes=1), id="inbox_reminders", replace_existing=True)
     # Vencimiento de Ambiente de Pruebas: revisa diariamente los ambientes vencidos (0 días hábiles).
-    scheduler.add_job(job_test_environment_expired, CronTrigger(hour=8, minute=25), id="test_env_expired", replace_existing=True)
+    scheduler.add_job(job_test_environment_expired, CronTrigger(hour=8, minute=25, timezone="America/Caracas"), id="test_env_expired", replace_existing=True)
     # Congelamiento de Proyectos: aviso recurrente de días acumulados (frecuencia configurable en Tiempos/SLA).
-    scheduler.add_job(job_project_frozen_recurring, CronTrigger(hour=8, minute=30), id="project_frozen_recurring", replace_existing=True)
+    scheduler.add_job(job_project_frozen_recurring, CronTrigger(hour=8, minute=30, timezone="America/Caracas"), id="project_frozen_recurring", replace_existing=True)
     # Reporte mensual de Certificados Emitidos: día 1 a las 7:00 AM Caracas (mes anterior).
     from routes.certificates_report import job_monthly_certificates_report
     scheduler.add_job(job_monthly_certificates_report, CronTrigger(day=1, hour=7, minute=0, timezone="America/Caracas"), id="certs_monthly_report", replace_existing=True)
