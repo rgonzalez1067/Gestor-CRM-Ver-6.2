@@ -160,8 +160,7 @@ const BranchCard = ({ b, idx, certified, clients, options, caps, onPatch, onRemo
         </div>
         <div className="col-span-2">
           <Label className="text-[11px]">Cajas</Label>
-          <Input type="number" min="0" value={b.box_count} onChange={e => onPatch({ box_count: e.target.value })} disabled={certified}
-            title={certified ? 'Sucursal certificada: cajas bloqueadas' : undefined}
+          <Input type="number" min="0" value={b.box_count} onChange={e => onPatch({ box_count: e.target.value })}
             className="h-8 text-sm bg-white" data-testid={`master-branch-boxes-${idx}`} />
         </div>
         <div className="col-span-1 flex justify-end">

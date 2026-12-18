@@ -108,9 +108,6 @@ async def apply_branches(project: dict, branches: list, replacements: list, buil
         if not name:
             _fail("Toda sucursal debe tener un nombre.")
         st = dict(old_stores.get(b.store_id) or {})
-        if st and is_store_certified(st):
-            if int(b.box_count or 0) != int(st.get("box_count") or 0):
-                _fail(f"La sucursal «{st.get('name')}» está certificada: no se pueden cambiar sus cajas.")
         if not st:
             st = {"store_id": f"st_{uuid.uuid4().hex[:8]}", "status": "Pendiente", "notes": []}
             if b.inherit_main and not project.get("stores") and not inherited:
