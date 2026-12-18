@@ -4,7 +4,7 @@ import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Checkbox } from '../ui/checkbox';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../ui/select';
-import { Plus, Trash2, Store, Lock, Replace } from 'lucide-react';
+import { Plus, Trash2, Store, Lock, Replace, Landmark } from 'lucide-react';
 import { ClientCombobox } from './ClientCombobox';
 
 const keyOf = (bank, prod) => `${(bank || '').trim()}|${(prod || '').trim()}`;
@@ -75,14 +75,52 @@ const ReplacementsPanel = ({ caps, replacements, onChange, banksCatalog, quoteTy
   );
 };
 
-const BranchCard = ({ b, idx, certified, clients, options, onPatch, onRemove }) => {
+// Agrega un banco/producto del catálogo (fuera de lo cotizado) como opción para las sucursales.
+const AddMedioPanel = ({ banksCatalog, quoteType, existing, onAdd }) => {
+  const [bank, setBank] = useState('');
+  const [prods, setProds] = useState([]);
+  const flag = FLAG[(quoteType || 'VPOS').toUpperCase()] || 'vpos_available';
+  const banks = useMemo(() => banksCatalog.filter(b => b.type !== 'Procesador' || (b.products || []).length), [banksCatalog]);
+  const candidates = useMemo(() => {
+    const bk = banksCatalog.find(b => b.name === bank);
+    return (bk?.products || []).filter(p => p[flag]).map(p => p.product_name.trim()).filter(p => !existing.includes(keyOf(bank, p)));
+  }, [bank, banksCatalog, flag, existing]);
+  const toggle = (p) => setProds(prev => (prev.includes(p) ? prev.filter(x => x !== p) : [...prev, p]));
+  const add = () => { onAdd(prods.map(p => keyOf(bank, p))); setBank(''); setProds([]); };
+  return (
+    <div className="rounded-lg border border-indigo-200 bg-indigo-50/40 p-3 space-y-2" data-testid="master-add-medio-panel">
+      <p className="text-xs font-semibold text-indigo-800 flex items-center gap-1.5"><Landmark size={13} />Agregar banco o producto</p>
+      <p className="text-[11px] text-indigo-700/80">Los medios nuevos quedan disponibles para marcarlos en cada sucursal. Solo los limita el total de cajas contratadas.</p>
+      <div className="flex gap-2">
+        <Select value={bank} onValueChange={(v) => { setBank(v); setProds([]); }}>
+          <SelectTrigger className="h-8 text-xs bg-white flex-1" data-testid="master-add-medio-bank"><SelectValue placeholder="Seleccione un banco..." /></SelectTrigger>
+          <SelectContent>{banks.map(b => <SelectItem key={b.bank_id || b.name} value={b.name}>{b.name}</SelectItem>)}</SelectContent>
+        </Select>
+        <Button type="button" size="sm" variant="outline" onClick={add} disabled={!bank || !prods.length} className="h-8 text-indigo-700 border-indigo-300" data-testid="master-add-medio-btn">
+          <Plus size={13} className="mr-1" />Agregar
+        </Button>
+      </div>
+      {bank && (
+        <div className="grid grid-cols-2 gap-x-4 gap-y-1 pl-1">
+          {!candidates.length && <p className="col-span-2 text-[11px] text-amber-600">Este banco no tiene más productos compatibles con el tipo de proyecto.</p>}
+          {candidates.map(p => (
+            <label key={p} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+              <Checkbox checked={prods.includes(p)} onCheckedChange={() => toggle(p)} data-testid={`master-add-medio-product-${slug(p)}`} />
+              <span className="truncate">{p}</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const BranchCard = ({ b, idx, certified, clients, options, caps, onPatch, onRemove }) => {
   const toggle = (k) => {
     const has = b.medios.some(m => keyOf(m.bank_name, m.product_name) === k);
     if (certified && has) return;
     onPatch({ medios: has ? b.medios.filter(m => keyOf(m.bank_name, m.product_name) !== k) : [...b.medios, splitKey(k)] });
   };
-  // Medios de la sucursal fuera del alcance contratado (legacy o reemplazo quitado): visibles para poder quitarlos.
-  const invalid = b.medios.map(m => keyOf(m.bank_name, m.product_name)).filter(k => !options.includes(k));
   return (
     <div className="rounded-lg border border-slate-200 p-3 bg-slate-50/60 space-y-2" data-testid={`master-branch-${idx}`}>
       <div className="grid grid-cols-12 gap-2 items-end">
@@ -117,25 +155,23 @@ const BranchCard = ({ b, idx, certified, clients, options, onPatch, onRemove }) 
           <label key={k} className={`flex items-center gap-2 text-xs text-slate-700 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`} title={locked ? 'Sucursal certificada: medio bloqueado' : undefined}>
             <Checkbox checked={checked} disabled={locked} onCheckedChange={() => toggle(k)}
               data-testid={`master-branch-medio-${idx}-${slugKey(k)}`} />
-            <span className="truncate">{splitKey(k).product_name.trim()} <span className="text-slate-400">· {splitKey(k).bank_name}</span></span>
+            <span className="truncate">{splitKey(k).product_name.trim()} <span className="text-slate-400">· {splitKey(k).bank_name}</span>
+              {caps[k] === undefined && <span className="ml-1 text-[10px] text-indigo-600 font-medium" data-testid={`master-branch-medio-new-${idx}-${slugKey(k)}`}>nuevo</span>}</span>
             {locked && <Lock size={11} className="text-slate-400 shrink-0" />}
           </label>
           );
         })}
-        {invalid.map(k => (
-          <label key={k} className="flex items-center gap-2 text-xs text-rose-700 cursor-pointer" title="No contratado: desmárcalo para poder guardar">
-            <Checkbox checked onCheckedChange={() => onPatch({ medios: b.medios.filter(m => keyOf(m.bank_name, m.product_name) !== k) })}
-              data-testid={`master-branch-medio-invalid-${idx}-${slugKey(k)}`} />
-            <span className="truncate line-through">{splitKey(k).product_name} <span className="text-rose-400">· {splitKey(k).bank_name} · no contratado</span></span>
-          </label>
-        ))}
       </div>
     </div>
   );
 };
 
 export const BranchesEditor = ({ branches, onChange, context, clients = [], replacements, onReplacementsChange, banksCatalog, quoteType, defaultClientId = '' }) => {
-  const { caps, groupOf, used, total, options } = useBranchUsage(branches, context?.baseline, replacements);
+  const { caps, groupOf, used, total, options: contracted } = useBranchUsage(branches, context?.baseline, replacements);
+  const [extras, setExtras] = useState([]);
+  const options = useMemo(() => Array.from(new Set([
+    ...contracted, ...extras, ...branches.flatMap(b => b.medios.map(m => keyOf(m.bank_name, m.product_name))),
+  ])), [contracted, extras, branches]);
   const cap = context?.baseline?.total_boxes || 0;
   const certified = new Set(context?.certified_store_ids || []);
   const patch = (i, p) => onChange(branches.map((b, j) => (j === i ? { ...b, ...p } : b)));
@@ -155,12 +191,13 @@ export const BranchesEditor = ({ branches, onChange, context, clients = [], repl
       </div>
       {branches.map((b, i) => (
         <BranchCard key={b.store_id || `new-${i}`} b={b} idx={i} certified={b.store_id && certified.has(b.store_id)}
-          clients={clients} options={options} onPatch={(p) => patch(i, p)} onRemove={() => onChange(branches.filter((_, j) => j !== i))} />
+          clients={clients} options={options} caps={groupOf} onPatch={(p) => patch(i, p)} onRemove={() => onChange(branches.filter((_, j) => j !== i))} />
       ))}
       <Button type="button" size="sm" variant="outline" onClick={() => onChange([...branches, { store_id: null, name: '', client_id: defaultClientId, box_count: 0, medios: [] }])}
         className="text-indigo-600 border-indigo-200 hover:bg-indigo-50" data-testid="master-add-branch">
         <Plus size={14} className="mr-1" /><Store size={13} className="mr-1" />Agregar Sucursal
       </Button>
+      <AddMedioPanel banksCatalog={banksCatalog} quoteType={quoteType} existing={options} onAdd={(keys) => setExtras(prev => [...prev, ...keys])} />
       <ReplacementsPanel caps={caps} replacements={replacements} onChange={onReplacementsChange} banksCatalog={banksCatalog} quoteType={quoteType} />
     </div>
   );

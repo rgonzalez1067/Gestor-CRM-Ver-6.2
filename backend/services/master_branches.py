@@ -78,11 +78,12 @@ async def apply_branches(project: dict, branches: list, replacements: list, buil
         if int(b.box_count or 0) < 0:
             _fail("La cantidad de cajas no puede ser negativa.")
         for m in b.medios:
-            k = _key(m.bank_name, m.product_name)
-            if k not in group_of:
-                _fail(f"Producto no contratado: «{m.product_name}» ({m.bank_name}) no forma parte de la cotización original.")
-            g = group_of[k]
-            used[g] = used.get(g, 0) + int(b.box_count or 0)
+            if not (m.bank_name or "").strip() or not (m.product_name or "").strip():
+                _fail("Todo medio de pago debe indicar banco y producto.")
+            # Medios nuevos (no cotizados) son libres: solo el total de cajas los limita.
+            g = group_of.get(_key(m.bank_name, m.product_name))
+            if g:
+                used[g] = used.get(g, 0) + int(b.box_count or 0)
     for g, n in used.items():
         if n > caps[g]:
             bank, prod = g.split("|", 1)
