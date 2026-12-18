@@ -12,6 +12,7 @@ Módulos soportados:
 """
 import asyncio
 import io
+import mimetypes
 import json
 import logging
 import gc
@@ -2251,6 +2252,61 @@ async def _cleanup_stale_backups(max_age_hours: int = 2):
         logger.warning(f"[full-backup] cleanup huérfanos fallo: {e}")
 
 
+# Bibliotecas de documentos para anexar en comunicaciones (Integradores y Clientes):
+# sus archivos viajan DENTRO del Respaldo Total para no tener que recargarlos al restaurar.
+LIBRARY_COLLECTIONS = ("entity_documents", "client_documents")
+
+
+def _write_library_files(sdb, container, manifest: dict, cols) -> None:
+    from services.pdf_storage import load_attachment_bytes, storage_name_from_upload_url
+    files, missing = [], []
+    for cname in LIBRARY_COLLECTIONS:
+        if cname not in cols:
+            continue
+        for d in sdb[cname].find({}, {"_id": 0, "url": 1, "name": 1}):
+            name = storage_name_from_upload_url(d.get("url") or "")
+            if not name or ".." in name:
+                continue
+            data = load_attachment_bytes(d["url"])
+            if data:
+                container.writestr(f"library_files/{name}", data)
+                files.append({"collection": cname, "path": name, "size": len(data)})
+            else:
+                missing.append({"collection": cname, "path": name, "name": d.get("name")})
+    manifest["library_files"] = files
+    manifest["library_files_missing"] = missing
+
+
+def _restore_library_files(zf, names, selected=None) -> dict:
+    """Reescribe los archivos de las bibliotecas en disco local y en Object Storage (si está disponible)."""
+    from services.pdf_storage import save_pdf_to_storage
+    if selected is not None and not set(LIBRARY_COLLECTIONS) & set(selected):
+        return {"restored": 0, "errors": []}
+    restored, errors = 0, []
+    for n in names:
+        if not n.startswith("library_files/") or n.endswith("/"):
+            continue
+        rel = n[len("library_files/"):]
+        if ".." in rel:
+            continue
+        data = zf.read(n)
+        local_ok = False
+        try:
+            dest = os.path.join("/app/backend/uploads", rel)
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with open(dest, "wb") as fh:
+                fh.write(data)
+            local_ok = True
+        except OSError as e:
+            logger.warning(f"[restore] biblioteca: no se pudo escribir {rel} en disco: {e}")
+        ctype = mimetypes.guess_type(rel)[0] or "application/octet-stream"
+        if save_pdf_to_storage(data, rel, content_type=ctype) or local_ok:
+            restored += 1
+        else:
+            errors.append(rel)
+    return {"restored": restored, "errors": errors[:50]}
+
+
 def _build_full_backup_sync(job_id: str, user: dict, db_name: str, only_collections=None, group_label=None):
     """Arma el ZIP de la BD (o de un SUBCONJUNTO/grupo de colecciones) y lo escribe
     DIRECTO a GridFS con pymongo síncrono en un hilo. `only_collections` limita el
@@ -2381,6 +2437,7 @@ def _build_full_backup_sync(job_id: str, user: dict, db_name: str, only_collecti
                     {"$set": {"progress_collections": done_cols, "total_collections": len(cols)}},
                 )
             _finalize_segment(container)
+            _write_library_files(sdb, container, manifest, cols)
             manifest["collections"] = col_counts
             manifest["total_collections"] = len(col_counts)
             manifest["total_documents"] = sum(c["count"] for c in col_counts)
@@ -3194,10 +3251,14 @@ def _restore_full_backup_sync(path, mode: str, selected, selective: bool, caller
                         sdb[cname].drop()
                         dropped_extra.append(cname)
 
+        library = _restore_library_files(zf, names, selected if selective else None)
+        if library["restored"] or library["errors"]:
+            _rjob_update(sdb, job_id, library_files=library)
         session_preserved = _ensure_operator_access(sdb, caller_token, operator_snapshot)
 
         return {
             "summary": summary,
+            "library_files": library,
             "backup_cols": sorted(backup_cols),
             "dropped_extra": dropped_extra,
             "session_preserved": session_preserved,
@@ -3235,6 +3296,7 @@ def _run_restore_job_sync(restore_job_id, mode, selected, selective, caller_toke
             "dropped_extra": result["dropped_extra"],
             "skipped_collections": skipped,
             "session_preserved": result["session_preserved"],
+            "library_files": result.get("library_files"),
             "finished_at": datetime.now(timezone.utc).isoformat(),
         }})
     except Exception as e:  # noqa: BLE001

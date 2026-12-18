@@ -382,6 +382,7 @@ export default function BackupCenter() {
           dropped_extra_collections: st.dropped_extra,
           source_exported_at: st.source_exported_at,
           session_preserved: st.session_preserved,
+          library_files: st.library_files,
         });
         setDbRestoreJobId(null);
         setDbRestoreErr(null);
@@ -947,6 +948,12 @@ export default function BackupCenter() {
                     <p className="text-[11px] text-slate-500">Colecciones eliminadas</p>
                   </div>
                 </div>
+                {dbRestoreResult.library_files?.restored > 0 && (
+                  <p className="text-xs text-emerald-800 mb-1" data-testid="full-backup-library-files">
+                    Biblioteca de documentos de comunicaciones: {dbRestoreResult.library_files.restored} archivo(s) restaurado(s)
+                    {dbRestoreResult.library_files.errors?.length ? ` · ${dbRestoreResult.library_files.errors.length} con error` : ''}
+                  </p>
+                )}
                 <p className="text-[11px] text-slate-500">
                   Origen: <strong>{dbRestoreResult.source_db}</strong>
                   {dbRestoreResult.source_exported_at ? ` · exportado ${new Date(dbRestoreResult.source_exported_at).toLocaleString('es')}` : ''}
