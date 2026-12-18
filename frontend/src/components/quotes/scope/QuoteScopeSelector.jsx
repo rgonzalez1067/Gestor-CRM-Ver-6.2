@@ -12,9 +12,11 @@ const fetchStores = async (rifId) => {
   const { data } = await api.get(`/clients/${rifId}/branches`);
   const p = data.principal || {};
   const branches = data.branches || [];
-  // Cajas sugeridas desde la ficha: cada sucursal aporta las suyas; la sede principal solo si el RIF no tiene sucursales.
-  return [{ client_id: p.client_id || rifId, name: p.sucursal || 'Principal', is_principal: true, cajas: branches.length ? 0 : (parseInt(p.cantidad_cajas, 10) || 0) },
-    ...branches.map(b => ({ client_id: b.client_id, name: (b.sucursal || b.fantasy_name || '').trim(), is_principal: false, cajas: parseInt(b.cantidad_cajas, 10) || 0 }))];
+  // Con sucursales, las tiendas son las sucursales (el RIF principal no es tienda); sin sucursales, la sede principal es la tienda.
+  if (branches.length) {
+    return branches.map(b => ({ client_id: b.client_id, name: (b.sucursal || b.fantasy_name || '').trim(), is_principal: false, cajas: parseInt(b.cantidad_cajas, 10) || 0 }));
+  }
+  return [{ client_id: p.client_id || rifId, name: p.sucursal || 'Principal', is_principal: true, cajas: parseInt(p.cantidad_cajas, 10) || 0 }];
 };
 
 // value: {nivel_cotizacion, grupo_economico_id, grupo_economico_name, scope_tree, cajas_desglose}
