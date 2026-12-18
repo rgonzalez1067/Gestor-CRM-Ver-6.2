@@ -234,7 +234,7 @@ async def get_projects(authorization: Optional[str] = Header(None)):
     # el payload ~70% y evita que el listado se degrade a medida que crece la
     # bitácora. El enriquecimiento (PVV/métricas/SLA) no depende de estos campos.
     _list_projection = {"_id": 0, "bitacora": 0, "notification_history": 0, "status_history": 0}
-    projects = await db.projects.find(query, _list_projection).sort("created_at", -1).to_list(1000)
+    projects = await db.projects.find(query, _list_projection).sort("created_at", -1).to_list(None)
     # Iter39: inyectar pvv_count para que la lista pueda mostrarlo / ordenarlo
     # sin un GET adicional por proyecto.
     from services.project_pvv import compute_project_pvv, compute_project_metrics

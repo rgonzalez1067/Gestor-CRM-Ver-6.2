@@ -454,7 +454,7 @@ async def create_client(client_data: ClientCreate, authorization: Optional[str] 
 async def get_clients(include_placeholder: bool = False, authorization: Optional[str] = Header(None)):
     await get_current_user(authorization)
     query = {} if include_placeholder else {"is_placeholder": {"$ne": True}}
-    clients = await db.clients.find(query, {"_id": 0}).to_list(2000)
+    clients = await db.clients.find(query, {"_id": 0}).to_list(None)
     if include_placeholder:
         clients.sort(key=lambda c: not c.get("is_placeholder"))
     return clients
@@ -611,7 +611,7 @@ async def migrate_client_hierarchy(authorization: Optional[str] = Header(None)):
 
 async def run_client_hierarchy_migration():
     """Lógica de migración jerárquica (reutilizable en startup y endpoint)."""
-    all_clients = await db.clients.find({}, {"_id": 0, "client_id": 1, "rif": 1, "sucursal": 1, "created_at": 1}).to_list(5000)
+    all_clients = await db.clients.find({}, {"_id": 0, "client_id": 1, "rif": 1, "sucursal": 1, "created_at": 1}).to_list(None)
     groups = {}
     for c in all_clients:
         groups.setdefault(c.get("rif") or "", []).append(c)
@@ -730,7 +730,7 @@ async def get_referidor_options(authorization: Optional[str] = Header(None)):
     banks = await db.banks.find({}, {"_id": 0, "bank_id": 1, "name": 1}).sort("name", 1).to_list(100)
     clients = await db.clients.find(
         {}, {"_id": 0, "client_id": 1, "fantasy_name": 1, "legal_name": 1, "rif": 1}
-    ).sort("fantasy_name", 1).to_list(2000)
+    ).sort("fantasy_name", 1).to_list(None)
     return {
         "banks": [{"id": b["bank_id"], "name": b["name"]} for b in banks],
         "clients": [{"id": c["client_id"], "name": c.get("fantasy_name") or c.get("legal_name", ""), "rif": c.get("rif", "")} for c in clients]
@@ -750,7 +750,7 @@ async def get_clients_import_template(authorization: Optional[str] = Header(None
     ).to_list(100)
     ejecutivo_names = [f"{e.get('first_name','')} {e.get('last_name','')}".strip() for e in ejecutivos]
     
-    integradores = await db.integrators.find({}, {"_id": 0, "name": 1}).to_list(500)
+    integradores = await db.integrators.find({}, {"_id": 0, "name": 1}).to_list(None)
     integrador_names = [i["name"] for i in integradores]
 
     # Coordinadores e Implementadores para referencia (responsables de implementación)
@@ -909,7 +909,7 @@ async def get_bulk_update_template(authorization: Optional[str] = Header(None)):
     await get_current_user(authorization)
     import pandas as pd
 
-    integradores = await db.integrators.find({}, {"_id": 0, "name": 1, "app_name": 1}).to_list(500)
+    integradores = await db.integrators.find({}, {"_id": 0, "name": 1, "app_name": 1}).to_list(None)
     integrador_names = sorted({i["name"] for i in integradores if i.get("name")})
     integ_apps = sorted({i["app_name"].strip() for i in integradores if (i.get("app_name") or "").strip()})
     ejecutivos = await db.users.find(

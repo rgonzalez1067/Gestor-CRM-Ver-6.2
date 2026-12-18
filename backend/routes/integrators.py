@@ -153,7 +153,7 @@ async def get_integrators(
     if integrator_type:
         query['integrator_type'] = integrator_type
     
-    integrators = await db.integrators.find(query, {"_id": 0}).to_list(1000)
+    integrators = await db.integrators.find(query, {"_id": 0}).to_list(None)
     
     # Check for overdue commitments per integrator
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -264,7 +264,7 @@ async def create_integrator(integrator: IntegratorCreate, authorization: Optiona
 @router.get("/integrators/summary")
 async def get_integrations_summary(group_by: str = "phase", authorization: Optional[str] = Header(None)):
     await get_current_user(authorization)
-    integrators = await db.integrators.find({}, {"_id": 0}).to_list(1000)
+    integrators = await db.integrators.find({}, {"_id": 0}).to_list(None)
     service_map = {p['id']: p['name'] for p in INTEGRATOR_PRODUCTS}
     groups = {}
     if group_by == "phase":
@@ -296,7 +296,7 @@ async def get_integrations_summary(group_by: str = "phase", authorization: Optio
 async def get_integrators_dropdown(authorization: Optional[str] = Header(None)):
     """Retorna lista ligera de integradores para dropdowns con sus aplicativos."""
     await get_current_user(authorization)
-    integrators = await db.integrators.find({}, {"_id": 0, "integrator_id": 1, "name": 1, "app_name": 1}).to_list(1000)
+    integrators = await db.integrators.find({}, {"_id": 0, "integrator_id": 1, "name": 1, "app_name": 1}).to_list(None)
     return [{"integrator_id": i["integrator_id"], "name": i["name"], "app_name": i.get("app_name", "")} for i in integrators]
 
 
@@ -2253,7 +2253,7 @@ async def delete_evolution_entry(integrator_id: str, entry_id: str, authorizatio
 async def export_integrators_excel(authorization: Optional[str] = Header(None)):
     await get_current_user(authorization)
     
-    integrators = await db.integrators.find({}, {"_id": 0}).to_list(1000)
+    integrators = await db.integrators.find({}, {"_id": 0}).to_list(None)
     
     if not integrators:
         raise HTTPException(status_code=404, detail="No integrators to export")
@@ -2333,7 +2333,7 @@ async def export_integrators_pdf(authorization: Optional[str] = Header(None)):
     from reportlab.lib.styles import getSampleStyleSheet
     from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
     
-    integrators = await db.integrators.find({}, {"_id": 0}).to_list(1000)
+    integrators = await db.integrators.find({}, {"_id": 0}).to_list(None)
     
     if not integrators:
         raise HTTPException(status_code=404, detail="No integrators to export")

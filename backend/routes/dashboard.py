@@ -312,7 +312,7 @@ async def import_clients(file: UploadFile = File(...), authorization: Optional[s
             if u.get("email"):
                 implementador_lookup[u["email"].lower()] = {"name": full, "user_id": u["user_id"]}
         
-        integradores_db = await db.integrators.find({}, {"_id": 0, "integrator_id": 1, "name": 1, "app_name": 1}).to_list(1000)
+        integradores_db = await db.integrators.find({}, {"_id": 0, "integrator_id": 1, "name": 1, "app_name": 1}).to_list(None)
         integrador_by_name = {}
         for intg in integradores_db:
             key = intg["name"].strip().lower()
@@ -779,7 +779,7 @@ async def export_clients_pdf(authorization: Optional[str] = Header(None)):
 
     from services.pdf_report import build_corporate_pdf
 
-    clients = await db.clients.find({}, {"_id": 0}).to_list(1000)
+    clients = await db.clients.find({}, {"_id": 0}).to_list(None)
     clients.sort(key=lambda c: (c.get("legal_name") or c.get("rif") or "").strip().casefold())
 
     headers = ['RIF', 'Nombre Jurídico', 'Nombre Fantasía', 'Segmento', 'Contacto']

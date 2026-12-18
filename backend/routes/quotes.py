@@ -869,7 +869,7 @@ async def get_quotes(authorization: Optional[str] = Header(None)):
         or_branches.extend([ops_repair_scope, ops_equipment_scope, ops_mpos_scope])
         query["$or"] = or_branches
 
-    quotes = await db.quotes.find(query, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    quotes = await db.quotes.find(query, {"_id": 0}).sort("created_at", -1).to_list(None)
     
     # Cache de clientes para resolver nombres
     client_ids_missing = set()
