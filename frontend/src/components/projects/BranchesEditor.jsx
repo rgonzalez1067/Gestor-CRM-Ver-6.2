@@ -21,8 +21,8 @@ export const useBranchUsage = (branches, baseline, replacements) => useMemo(() =
   const groupOf = Object.fromEntries(Object.keys(caps).map(k => [k, k]));
   replacements.forEach(r => {
     const from = keyOf(r.bank_name, r.from_product);
-    const to = keyOf(r.bank_name, r.to_product);
-    if (caps[from] !== undefined && caps[to] === undefined) groupOf[to] = groupOf[from];
+    const to = keyOf(r.to_bank_name || r.bank_name, r.to_product);
+    if (groupOf[from] !== undefined && caps[to] === undefined) groupOf[to] = groupOf[from];
   });
   const used = {};
   branches.forEach(b => b.medios.forEach(m => {
@@ -33,58 +33,84 @@ export const useBranchUsage = (branches, baseline, replacements) => useMemo(() =
   return { caps, groupOf, used, total, options: Object.keys(groupOf) };
 }, [branches, baseline, replacements]);
 
-const ReplacementsPanel = ({ caps, replacements, onChange, banksCatalog, quoteType }) => {
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const fromObj = from ? splitKey(from) : null;
-  const candidates = useMemo(() => {
-    if (!fromObj) return [];
-    const bank = banksCatalog.find(b => b.name === fromObj.bank_name) || banksCatalog.find(b => normBank(b.name) === normBank(fromObj.bank_name));
-    const flag = FLAG[(quoteType || 'VPOS').toUpperCase()] || 'vpos_available';
-    return (bank?.products || []).filter(p => p[flag] && caps[keyOf(fromObj.bank_name, p.product_name)] === undefined).map(p => p.product_name.trim());
-  }, [fromObj, banksCatalog, quoteType, caps]);
+const productsOf = (banksCatalog, bankName, quoteType) => {
+  const flag = FLAG[(quoteType || 'VPOS').toUpperCase()] || 'vpos_available';
+  const bank = banksCatalog.find(x => x.name === bankName) || banksCatalog.find(x => normBank(x.name) === normBank(bankName));
+  return (bank?.products || []).filter(p => p[flag]).map(p => p.product_name.trim());
+};
 
-  const add = () => {
-    if (!fromObj || !to) return;
-    onChange([...replacements, { bank_name: fromObj.bank_name, from_product: fromObj.product_name, to_product: to }]);
-    setFrom(''); setTo('');
-  };
+// Reemplazo: cualquier medio registrado → otro banco y/o producto. Se aplica en todas las sucursales.
+const ReplacementsPanel = ({ options, replacements, onReplace, onRemoveRecord, banksCatalog, quoteType }) => {
+  const [from, setFrom] = useState('');
+  const [toBank, setToBank] = useState('');
+  const [toProd, setToProd] = useState('');
+  const candidates = useMemo(() => (toBank ? productsOf(banksCatalog, toBank, quoteType).filter(p => keyOf(toBank, p) !== from) : []),
+    [toBank, banksCatalog, quoteType, from]);
+  const pickFrom = (v) => { setFrom(v); setToBank(splitKey(v).bank_name); setToProd(''); };
+  const apply = () => { onReplace(from, keyOf(toBank, toProd)); setFrom(''); setToBank(''); setToProd(''); };
 
   return (
     <div className="rounded-lg border border-violet-200 bg-violet-50/40 p-3 space-y-2" data-testid="master-replacements-panel">
       <p className="text-xs font-semibold text-violet-800 flex items-center gap-1.5"><Replace size={13} />Reemplazo de medio de pago</p>
-      <p className="text-[11px] text-violet-700/80">El medio nuevo hereda el tope de cajas del medio cotizado que reemplaza (ambos comparten ese tope).</p>
+      <p className="text-[11px] text-violet-700/80">Cambia el banco y/o el producto de un medio registrado en todas las sucursales que lo tengan. Si el medio tenía tope contratado, el nuevo lo hereda.</p>
       {replacements.map((r, i) => (
         <div key={i} className="flex items-center gap-2 text-xs bg-white rounded border border-violet-100 px-2 py-1" data-testid={`master-replacement-${i}`}>
-          <span className="flex-1 truncate">{r.bank_name}: <b>{r.from_product}</b> → <b>{r.to_product}</b></span>
-          <button type="button" onClick={() => onChange(replacements.filter((_, j) => j !== i))} className="text-rose-500" data-testid={`master-replacement-remove-${i}`}><Trash2 size={13} /></button>
+          <span className="flex-1 truncate"><b>{r.from_product}</b> · {r.bank_name} → <b>{r.to_product}</b> · {r.to_bank_name || r.bank_name}</span>
+          <button type="button" title="Quitar el registro (el tope deja de compartirse)" onClick={() => onRemoveRecord(i)} className="text-rose-500" data-testid={`master-replacement-remove-${i}`}><Trash2 size={13} /></button>
         </div>
       ))}
-      <div className="flex gap-2" key={replacements.length}>
-        <Select value={from || undefined} onValueChange={(v) => { setFrom(v); setTo(''); }}>
-          <SelectTrigger className="h-8 text-xs bg-white flex-1" data-testid="master-replacement-from"><SelectValue placeholder="Medio cotizado..." /></SelectTrigger>
-          <SelectContent>{Object.keys(caps).map(k => <SelectItem key={k} value={k}>{splitKey(k).product_name} · {splitKey(k).bank_name}</SelectItem>)}</SelectContent>
-        </Select>
-        <Select value={to || undefined} onValueChange={setTo} disabled={!from}>
-          <SelectTrigger className="h-8 text-xs bg-white flex-1" data-testid="master-replacement-to"><SelectValue placeholder={from && !candidates.length ? 'Sin alternativas' : 'Reemplazar por...'} /></SelectTrigger>
-          <SelectContent>{candidates.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
-        </Select>
-        <Button type="button" size="sm" variant="outline" onClick={add} disabled={!from || !to} className="h-8 text-violet-700 border-violet-300" data-testid="master-replacement-add">Agregar</Button>
+      <div className="grid grid-cols-12 gap-2">
+        <div className="col-span-4">
+          <Select value={from} onValueChange={pickFrom}>
+            <SelectTrigger className="h-8 text-xs bg-white" data-testid="master-replacement-from"><SelectValue placeholder="Medio a reemplazar..." /></SelectTrigger>
+            <SelectContent>{options.map(k => <SelectItem key={k} value={k}>{splitKey(k).product_name} · {splitKey(k).bank_name}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <div className="col-span-3">
+          <Select value={toBank} onValueChange={(v) => { setToBank(v); setToProd(''); }} disabled={!from}>
+            <SelectTrigger className="h-8 text-xs bg-white" data-testid="master-replacement-to-bank"><SelectValue placeholder="Banco..." /></SelectTrigger>
+            <SelectContent>{banksCatalog.map(x => <SelectItem key={x.bank_id || x.name} value={x.name}>{x.name}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <div className="col-span-3">
+          <Select value={toProd} onValueChange={setToProd} disabled={!toBank}>
+            <SelectTrigger className="h-8 text-xs bg-white" data-testid="master-replacement-to"><SelectValue placeholder={toBank && !candidates.length ? 'Sin productos' : 'Producto...'} /></SelectTrigger>
+            <SelectContent>{candidates.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <Button type="button" size="sm" variant="outline" onClick={apply} disabled={!from || !toBank || !toProd} className="col-span-2 h-8 text-violet-700 border-violet-300" data-testid="master-replacement-add">Reemplazar</Button>
       </div>
     </div>
   );
 };
 
+// Medios registrados en el proyecto: permite apagar (quitar de todas las sucursales) cualquiera.
+const MediosPanel = ({ options, branches, caps, onRemove }) => (
+  <div className="rounded-lg border border-slate-200 bg-white p-3 space-y-1.5" data-testid="master-medios-panel">
+    <p className="text-xs font-semibold text-slate-700">Medios de pago del proyecto</p>
+    {!options.length && <p className="text-[11px] text-slate-400 italic">Sin medios de pago.</p>}
+    <div className="flex flex-wrap gap-1.5">
+      {options.map(k => {
+        const n = branches.filter(b => b.medios.some(m => keyOf(m.bank_name, m.product_name) === k)).length;
+        return (
+          <span key={k} className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 pl-2 pr-1 py-0.5 text-[11px] text-slate-700" data-testid={`master-medio-chip-${slugKey(k)}`}>
+            {splitKey(k).product_name} <span className="text-slate-400">· {splitKey(k).bank_name} · {n} suc.</span>
+            {caps[k] === undefined && <span className="text-indigo-600 font-medium">nuevo</span>}
+            <button type="button" title="Apagar en todas las sucursales" onClick={() => onRemove(k)} className="text-rose-500 hover:bg-rose-50 rounded-full p-0.5" data-testid={`master-medio-off-${slugKey(k)}`}><Trash2 size={11} /></button>
+          </span>
+        );
+      })}
+    </div>
+  </div>
+);
+
 // Agrega un banco/producto del catálogo (fuera de lo cotizado) como opción para las sucursales.
 const AddMedioPanel = ({ banksCatalog, quoteType, existing, onAdd }) => {
   const [bank, setBank] = useState('');
   const [prods, setProds] = useState([]);
-  const flag = FLAG[(quoteType || 'VPOS').toUpperCase()] || 'vpos_available';
   const banks = useMemo(() => banksCatalog.filter(b => b.type !== 'Procesador' || (b.products || []).length), [banksCatalog]);
-  const candidates = useMemo(() => {
-    const bk = banksCatalog.find(b => b.name === bank);
-    return (bk?.products || []).filter(p => p[flag]).map(p => p.product_name.trim()).filter(p => !existing.includes(keyOf(bank, p)));
-  }, [bank, banksCatalog, flag, existing]);
+  const candidates = useMemo(() => (bank ? productsOf(banksCatalog, bank, quoteType).filter(p => !existing.includes(keyOf(bank, p))) : []),
+    [bank, banksCatalog, quoteType, existing]);
   const toggle = (p) => setProds(prev => (prev.includes(p) ? prev.filter(x => x !== p) : [...prev, p]));
   const add = () => { onAdd(prods.map(p => keyOf(bank, p))); setBank(''); setProds([]); };
   return (
@@ -118,7 +144,6 @@ const AddMedioPanel = ({ banksCatalog, quoteType, existing, onAdd }) => {
 const BranchCard = ({ b, idx, certified, clients, options, caps, onPatch, onRemove }) => {
   const toggle = (k) => {
     const has = b.medios.some(m => keyOf(m.bank_name, m.product_name) === k);
-    if (certified && has) return;
     onPatch({ medios: has ? b.medios.filter(m => keyOf(m.bank_name, m.product_name) !== k) : [...b.medios, splitKey(k)] });
   };
   return (
@@ -150,14 +175,12 @@ const BranchCard = ({ b, idx, certified, clients, options, caps, onPatch, onRemo
       <div className="grid grid-cols-2 gap-x-4 gap-y-1 pl-1">
         {options.map(k => {
           const checked = b.medios.some(m => keyOf(m.bank_name, m.product_name) === k);
-          const locked = certified && checked;
           return (
-          <label key={k} className={`flex items-center gap-2 text-xs text-slate-700 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`} title={locked ? 'Sucursal certificada: medio bloqueado' : undefined}>
-            <Checkbox checked={checked} disabled={locked} onCheckedChange={() => toggle(k)}
+          <label key={k} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+            <Checkbox checked={checked} onCheckedChange={() => toggle(k)}
               data-testid={`master-branch-medio-${idx}-${slugKey(k)}`} />
             <span className="truncate">{splitKey(k).product_name.trim()} <span className="text-slate-400">· {splitKey(k).bank_name}</span>
               {caps[k] === undefined && <span className="ml-1 text-[10px] text-indigo-600 font-medium" data-testid={`master-branch-medio-new-${idx}-${slugKey(k)}`}>nuevo</span>}</span>
-            {locked && <Lock size={11} className="text-slate-400 shrink-0" />}
           </label>
           );
         })}
@@ -169,9 +192,31 @@ const BranchCard = ({ b, idx, certified, clients, options, caps, onPatch, onRemo
 export const BranchesEditor = ({ branches, onChange, context, clients = [], replacements, onReplacementsChange, banksCatalog, quoteType, defaultClientId = '' }) => {
   const { caps, groupOf, used, total, options: contracted } = useBranchUsage(branches, context?.baseline, replacements);
   const [extras, setExtras] = useState([]);
-  const options = useMemo(() => Array.from(new Set([
-    ...contracted, ...extras, ...branches.flatMap(b => b.medios.map(m => keyOf(m.bank_name, m.product_name))),
-  ])), [contracted, extras, branches]);
+  const [hidden, setHidden] = useState([]);
+  const options = useMemo(() => {
+    const inUse = branches.flatMap(b => b.medios.map(m => keyOf(m.bank_name, m.product_name)));
+    return Array.from(new Set([...contracted.filter(k => !hidden.includes(k)), ...extras, ...inUse]));
+  }, [contracted, extras, hidden, branches]);
+  const removeMedio = (k) => {
+    onChange(branches.map(b => ({ ...b, medios: b.medios.filter(m => keyOf(m.bank_name, m.product_name) !== k) })));
+    setExtras(prev => prev.filter(x => x !== k));
+    setHidden(prev => [...prev, k]);
+  };
+  const addMedios = (keys) => { setExtras(prev => [...prev, ...keys]); setHidden(prev => prev.filter(x => !keys.includes(x))); };
+  const replaceMedio = (fromK, toK) => {
+    onChange(branches.map(b => {
+      if (!b.medios.some(m => keyOf(m.bank_name, m.product_name) === fromK)) return b;
+      const rest = b.medios.filter(m => keyOf(m.bank_name, m.product_name) !== fromK && keyOf(m.bank_name, m.product_name) !== toK);
+      return { ...b, medios: [...rest, splitKey(toK)] };
+    }));
+    addMedios([toK]);
+    setExtras(prev => prev.filter(x => x !== fromK));
+    setHidden(prev => [...prev, fromK]);
+    if (groupOf[fromK] !== undefined && caps[toK] === undefined) {
+      const f = splitKey(fromK); const t = splitKey(toK);
+      onReplacementsChange([...replacements, { bank_name: f.bank_name, from_product: f.product_name, to_bank_name: t.bank_name, to_product: t.product_name }]);
+    }
+  };
   const cap = context?.baseline?.total_boxes || 0;
   const certified = new Set(context?.certified_store_ids || []);
   const patch = (i, p) => onChange(branches.map((b, j) => (j === i ? { ...b, ...p } : b)));
@@ -197,8 +242,10 @@ export const BranchesEditor = ({ branches, onChange, context, clients = [], repl
         className="text-indigo-600 border-indigo-200 hover:bg-indigo-50" data-testid="master-add-branch">
         <Plus size={14} className="mr-1" /><Store size={13} className="mr-1" />Agregar Sucursal
       </Button>
-      <AddMedioPanel banksCatalog={banksCatalog} quoteType={quoteType} existing={options} onAdd={(keys) => setExtras(prev => [...prev, ...keys])} />
-      <ReplacementsPanel caps={caps} replacements={replacements} onChange={onReplacementsChange} banksCatalog={banksCatalog} quoteType={quoteType} />
+      <MediosPanel options={options} branches={branches} caps={groupOf} onRemove={removeMedio} />
+      <AddMedioPanel banksCatalog={banksCatalog} quoteType={quoteType} existing={options} onAdd={addMedios} />
+      <ReplacementsPanel options={options} replacements={replacements} onReplace={replaceMedio}
+        onRemoveRecord={(i) => onReplacementsChange(replacements.filter((_, j) => j !== i))} banksCatalog={banksCatalog} quoteType={quoteType} />
     </div>
   );
 };

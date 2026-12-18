@@ -98,8 +98,9 @@ class BranchOverride(BaseModel):
 
 class MedioReplacement(BaseModel):
     bank_name: str
-    from_product: str  # medio cotizado
-    to_product: str  # medio que lo reemplaza (hereda su tope)
+    from_product: str  # medio reemplazado
+    to_product: str  # medio que lo reemplaza (hereda su tope, si lo tenía)
+    to_bank_name: Optional[str] = None  # banco del medio nuevo (None = mismo banco)
 
 
 class MasterOverridePayload(BaseModel):

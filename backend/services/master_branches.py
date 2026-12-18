@@ -62,12 +62,9 @@ async def apply_branches(project: dict, branches: list, replacements: list, buil
     # Reemplazos: el medio nuevo hereda (comparte) el tope del medio cotizado que reemplaza.
     group_of = {k: k for k in caps}
     for r in replacements or []:
-        old_k, new_k = _key(r.bank_name, r.from_product), _key(r.bank_name, r.to_product)
-        if old_k not in caps:
-            _fail(f"Reemplazo inválido: «{r.from_product}» ({r.bank_name}) no está en la cotización original.")
-        if new_k in caps:
-            continue
-        group_of[new_k] = group_of[old_k]
+        old_k, new_k = _key(r.bank_name, r.from_product), _key(r.to_bank_name or r.bank_name, r.to_product)
+        if old_k in group_of and new_k not in caps:
+            group_of[new_k] = group_of[old_k]
 
     total = sum(int(b.box_count or 0) for b in branches)
     if total > baseline["total_boxes"]:
@@ -112,10 +109,8 @@ async def apply_branches(project: dict, branches: list, replacements: list, buil
             _fail("Toda sucursal debe tener un nombre.")
         st = dict(old_stores.get(b.store_id) or {})
         if st and is_store_certified(st):
-            old_keys = {_key(bn, pn) for bn, ps in (st.get("implementation_matrix") or {}).items() for pn in (ps or {})}
-            new_keys = {_key(m.bank_name, m.product_name) for m in b.medios}
-            if int(b.box_count or 0) != int(st.get("box_count") or 0) or not old_keys <= new_keys:
-                _fail(f"La sucursal «{st.get('name')}» está certificada: no se pueden cambiar sus cajas ni quitar sus medios de pago.")
+            if int(b.box_count or 0) != int(st.get("box_count") or 0):
+                _fail(f"La sucursal «{st.get('name')}» está certificada: no se pueden cambiar sus cajas.")
         if not st:
             st = {"store_id": f"st_{uuid.uuid4().hex[:8]}", "status": "Pendiente", "notes": []}
             if b.inherit_main and not project.get("stores") and not inherited:

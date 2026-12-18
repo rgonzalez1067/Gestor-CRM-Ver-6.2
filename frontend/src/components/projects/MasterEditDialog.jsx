@@ -296,6 +296,10 @@ export const MasterEditDialog = ({ open, onOpenChange, project, onSaved }) => {
     });
   }, [hardwareCatalog, form?.hardware, form?.quote_type]);
 
+  const pinpadModels = useMemo(() => Array.from(new Set(hardwareCatalog
+    .filter(hw => hw.type === 'Pinpad' && hw.asset_type === 'Bien' && hw.name).map(hw => hw.name.trim())))
+    .sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' })), [hardwareCatalog]);
+
   const set = (patch) => setForm(prev => ({ ...prev, ...patch }));
 
   // Integrador → Aplicativo (cascada). Nombres únicos del catálogo; si el
@@ -421,7 +425,6 @@ export const MasterEditDialog = ({ open, onOpenChange, project, onSaved }) => {
                 ['ticket_number', 'Nro de Ticket'],
                 ['client_rif', 'RIF'],
                 ['client_sede', 'Sede'],
-                ['pinpad_model', 'Modelo Pinpad'],
               ].map(([key, label]) => (
                 <div key={key}>
                   <Label className="text-xs">{label}</Label>
@@ -429,6 +432,19 @@ export const MasterEditDialog = ({ open, onOpenChange, project, onSaved }) => {
                     className="mt-1 h-8 text-sm" data-testid={`master-field-${key}`} />
                 </div>
               ))}
+              <div>
+                <Label className="text-xs">Modelo Pinpad</Label>
+                <Select value={form.pinpad_model || '__none__'} onValueChange={v => set({ pinpad_model: v === '__none__' ? '' : v })}>
+                  <SelectTrigger className="mt-1 h-8 text-sm" data-testid="master-pinpad-select"><SelectValue placeholder="Seleccionar modelo..." /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">— Sin modelo —</SelectItem>
+                    {form.pinpad_model && !pinpadModels.includes(form.pinpad_model) && (
+                      <SelectItem value={form.pinpad_model} data-testid="master-pinpad-legacy">{form.pinpad_model} (valor anterior)</SelectItem>
+                    )}
+                    {pinpadModels.map(n => <SelectItem key={n} value={n}>{n}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
               <div>
                 <Label className="text-xs">Servidor de Instalación</Label>
                 <Select value={form.server_name || '__none__'} onValueChange={v => set({ server_name: v === '__none__' ? '' : v })}>
