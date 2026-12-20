@@ -99,6 +99,10 @@ class TemplateQuotePDFRequest(BaseModel):
     sponsored_implementation: bool = False
     sponsoring_processor_id: Optional[str] = None
     cover_parties: List[tuple] = []
+    patrocinador_tipo: Optional[str] = None
+    patrocinador_id: Optional[str] = None
+    sponsor_client_name: str = ""  # Cliente patrocinante (se resuelve en backend)
+    sponsor_client_rif: str = ""
     # Segmento del cliente para determinar el tipo de PDF
     client_segment: str = "PYME"  # "PYME" o "CORP"
     # Cliente exento de IVA — suprime impuesto en cálculos del PDF y herencia a facturación
@@ -469,6 +473,24 @@ class DynamicQuotePDFGenerator:
         return ("Cliente", str(self.data.cliente_nombre or ""))
 
     def _carta_header(self):
+        # Carta (pág. 2): se dirige al patrocinante (Banco/Procesador o Cliente patrocinante).
+        cp = self.data.cover_parties or []
+        if cp:
+            if len(cp[0]) > 2:
+                names = " / ".join(escape(p[1]) for p in cp if p[1])
+                rifs_s = " / ".join(p[2] for p in cp if len(p) > 2 and p[2])
+            else:
+                names = escape(cp[0][1] or "")
+                rifs_s = next((p[1] for p in cp if p[0] == "RIF"), "")
+            return f"""
+        <b>Señores:</b> {names}<br/>
+        <b>RIF:</b> {rifs_s or '—'}<br/><br/>
+        """
+        if self.data.sponsor_client_name:
+            return f"""
+        <b>Señores:</b> {escape(self.data.sponsor_client_name)}<br/>
+        <b>RIF:</b> {self.data.sponsor_client_rif or '—'}<br/><br/>
+        """
         rifs = self._cover_scope_rifs()
         if self.data.cliente_saludo and len(rifs) > 1:
             return f"""
@@ -1656,85 +1678,7 @@ class DynamicQuotePDFGenerator:
             nota_recurrente_style
         ))
 
-        # ==================== Sección CONDICIONAL: DESCUENTO Y TOTAL NETO (POR SECCIÓN) ====================
-        # Renderizado condicional + cálculo SEPARADO para Setup y Recurrentes:
-        # como no siempre se pagan en el mismo momento, cada sección muestra su
-        # propio Subtotal Bruto, % Descuento, Monto, Base Imponible, IVA y Total
-        # Neto a Pagar. Cada sub-bloque aparece SOLO si esa sección tiene rebaja
-        # (% > 0 y monto > 0). El IVA se calcula SIEMPRE sobre la base imponible
-        # (subtotal - descuento), nunca sobre el dinero descontado.
-        desc_setup_pct = (getattr(self.data, 'descuento_setup', 0) or 0) or (getattr(self.data, 'descuento', 0) or 0)
-        desc_rec_pct = (getattr(self.data, 'descuento_recurrente', 0) or 0) or (getattr(self.data, 'descuento', 0) or 0)
-        iva_exempt = bool(getattr(self.data, 'iva_exempt', False))
-        iva_rate = 0.0 if iva_exempt else 0.16
-        iva_label = "IVA (Exento):" if iva_exempt else "IVA (16%):"
-
-        setup_has_disc = total_setup > 0 and desc_setup_pct > 0
-        rec_has_disc = total_recurring > 0 and desc_rec_pct > 0
-
-        if setup_has_disc or rec_has_disc:
-            lbl = ParagraphStyle('CorpDiscLbl', fontName='Helvetica-Bold', fontSize=8, alignment=2, textColor=self.COLOR_TEXTO)
-            val = ParagraphStyle('CorpDiscVal', fontName='Helvetica', fontSize=8, alignment=2, textColor=self.COLOR_TEXTO)
-            val_desc = ParagraphStyle('CorpDiscValDesc', fontName='Helvetica-Bold', fontSize=8, alignment=2, textColor=colors.HexColor('#16A34A'))
-            lbl_total = ParagraphStyle('CorpDiscLblTot', fontName='Helvetica-Bold', fontSize=9, alignment=2, textColor=colors.white)
-            val_total = ParagraphStyle('CorpDiscValTot', fontName='Helvetica-Bold', fontSize=9, alignment=2, textColor=colors.white)
-            disc_title_style = ParagraphStyle('CorpDiscTitle', fontName='Helvetica-Bold', fontSize=11, textColor=self.COLOR_AZUL, spaceAfter=6)
-            disc_sub_style = ParagraphStyle('CorpDiscSub', fontName='Helvetica-Bold', fontSize=9, textColor=colors.white, alignment=1)
-
-            def _disc_table(bruto, pct, total_label, subtitle):
-                """Tabla compacta de una sección (Setup o Recurrente) con su
-                propio desglose y Total Neto. IVA sobre la base post-descuento."""
-                monto = bruto * (pct / 100.0)
-                base = bruto - monto
-                iva = base * iva_rate
-                total_neto = base + iva
-                rows = [
-                    [Paragraph(subtitle, disc_sub_style), ''],
-                    [Paragraph("Subtotal Bruto:", lbl), Paragraph(f"${bruto:,.2f}", val)],
-                    [Paragraph("Descuento Aplicado:", lbl), Paragraph(f"-{pct:g}%", val_desc)],
-                    [Paragraph("Monto del Descuento:", lbl), Paragraph(f"-${monto:,.2f}", val_desc)],
-                    [Paragraph("Base Imponible:", lbl), Paragraph(f"${base:,.2f}", val)],
-                    [Paragraph(iva_label, lbl), Paragraph(f"${iva:,.2f}", val)],
-                    [Paragraph(total_label, lbl_total), Paragraph(f"${total_neto:,.2f}", val_total)],
-                ]
-                t = Table(rows, colWidths=[140, 95])
-                t.setStyle(TableStyle([
-                    ('SPAN', (0, 0), (1, 0)),
-                    ('BACKGROUND', (0, 0), (1, 0), self.COLOR_AZUL),
-                    ('LINEBELOW', (0, 1), (-1, -2), 0.5, colors.HexColor('#E2E8F0')),
-                    ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#1E293B')),
-                    ('TOPPADDING', (0, 0), (-1, -1), 4),
-                    ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-                    ('LEFTPADDING', (0, 0), (-1, -1), 8),
-                    ('RIGHTPADDING', (0, 0), (-1, -1), 8),
-                    ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-                ]))
-                return t
-
-            disc_block = [
-                Spacer(1, 20),
-                Paragraph("RESUMEN DE DESCUENTO Y TOTAL NETO A PAGAR", disc_title_style),
-            ]
-            setup_t = _disc_table(total_setup, desc_setup_pct, "Total Neto Setup:", "Inversión Inicial (Setup)") if setup_has_disc else None
-            rec_t = _disc_table(total_recurring, desc_rec_pct, "Total Neto Mensual:", "Costos Recurrentes (Mensual)") if rec_has_disc else None
-
-            if setup_t is not None and rec_t is not None:
-                # Lado a lado para mantener el bloque compacto en la misma página.
-                side = Table([[setup_t, rec_t]], colWidths=[245, 245], hAlign='RIGHT')
-                side.setStyle(TableStyle([
-                    ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-                    ('LEFTPADDING', (0, 0), (-1, -1), 0),
-                    ('RIGHTPADDING', (0, 0), (0, 0), 16),
-                    ('RIGHTPADDING', (1, 0), (1, 0), 0),
-                    ('TOPPADDING', (0, 0), (-1, -1), 0),
-                    ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
-                ]))
-                disc_block.append(side)
-            else:
-                single = setup_t or rec_t
-                single.hAlign = 'RIGHT'
-                disc_block.append(single)
-            elements.append(KeepTogether(disc_block))
+        # Corporativo: el descuento ya se refleja en el detalle ("Montos con descuento aplicado"); sin bloque resumen.
 
         return elements, total_setup, total_recurring
     

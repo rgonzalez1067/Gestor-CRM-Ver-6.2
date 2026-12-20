@@ -44,6 +44,29 @@ const newEntry = (name, s, extra = {}) => ({
 });
 
 
+// % de descuento aplicable a los conceptos a facturar (Setup en implementación/PG, monto en Equipos).
+const quoteDiscount = (quote, isEquipment, items) => {
+  if (!quote) return null;
+  const gross = items.filter(i => i.section !== 'Pinpads').reduce((a, i) => a + i.total_usd, 0);
+  if (isEquipment) {
+    const amt = Number(quote.discount_amount_usd) || 0;
+    if (amt <= 0 || gross <= 0) return null;
+    return { factor: 1 - Math.min(amt, gross) / gross, label: quote.discount_type === 'percent' ? `Equipos -${Number(quote.discount_value) || 0}%` : `Equipos -$${amt.toFixed(2)}` };
+  }
+  const pct = Number(quote.descuento_setup || quote.descuento || 0);
+  if (pct <= 0 || gross <= 0) return null;
+  return { factor: 1 - pct / 100, label: `Setup -${pct}%` };
+};
+const applyDiscount = (items, d) => {
+  if (!d) return items;
+  const f = (v) => (Number(v) || 0) * d.factor;
+  return items.map(i => (i.section === 'Pinpads' || i.concept_type === 'tokenizador') ? i : ({
+    ...i, gross_total_usd: i.total_usd, total_usd: f(i.total_usd),
+    ...(i.saved_total_usd !== undefined ? { saved_total_usd: f(i.saved_total_usd) } : {}),
+    banks: Object.fromEntries(Object.entries(i.banks || {}).map(([k, b]) => [k, { ...b, total_usd: f(b.total_usd) }])),
+  }));
+};
+
 export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes, config }) {
   const [paymentFiles, setPaymentFiles] = useState([]);
   const [approvalFiles, setApprovalFiles] = useState([]);
@@ -130,7 +153,7 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
   // Para Fast Track (MPOS Imple+POS) la cotización es MIXTA: incluye dos secciones:
   //   1. Implementación (de `services`, excluyendo recurrentes)
   //   2. Pinpads (de `ft_equipment_items`)
-  const consolidated = useMemo(() => {
+  const rawConsolidated = useMemo(() => {
     if (!quote) return [];
 
     const isFastTrack = quote.quote_category === 'fast_track';
@@ -221,12 +244,18 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
     return Object.values(map);
   }, [quote, isEquipmentQuote, tokenizadorLine]);
 
+  // Descuento de la cotización: los montos a facturar se presentan NETOS (Setup / Equipos).
+  const discount = useMemo(() => quoteDiscount(quote, isEquipmentQuote, rawConsolidated), [quote, isEquipmentQuote, rawConsolidated]);
+  const consolidated = useMemo(() => applyDiscount(rawConsolidated, discount), [rawConsolidated, discount]);
+
   const rateNum = parseFloat(exchangeRate) || 0;
   const totalDiffs = useMemo(() => consolidated
     .filter(c => c.saved_total_usd !== undefined && Math.abs(c.saved_total_usd - c.total_usd) > 0.009)
     .map(c => ({ name: c.name, saved: c.saved_total_usd, recalculated: c.total_usd })), [consolidated]);
   const hasBankDetail = consolidated.some(c => Object.keys(c.banks || {}).length > 0);
   const grandTotalUsd = consolidated.reduce((sum, c) => sum + c.total_usd, 0);
+  const grossTotalUsd = consolidated.reduce((sum, c) => sum + (c.gross_total_usd ?? c.total_usd), 0);
+  const discountUsd = grossTotalUsd - grandTotalUsd;
   const grandTotalBs = grandTotalUsd * rateNum;
   const isIvaExempt = !!quote?.iva_exempt;
   const ivaRate = isIvaExempt ? 0 : 0.16;
@@ -337,6 +366,9 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
         billing_date: billingDate,
         grand_total_usd: grandTotalUsd,
         grand_total_bs: grandTotalBs,
+        gross_total_usd: grossTotalUsd,
+        discount_usd: discountUsd > 0.009 ? discountUsd : 0,
+        discount_label: discount?.label || '',
         iva_usd: ivaUsd,
         iva_bs: ivaBs,
         grand_total_con_iva_usd: grandTotalConIvaUsd,
@@ -354,6 +386,8 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
           columns: CORP_COLS,
           setup_by_corp: corpMatrix.setup_by_corp || {},
           recurring_by_corp: corpMatrix.recurring_by_corp || {},
+          discount_setup_pct: corpMatrix.discount_setup_pct || 0,
+          discount_recurring_pct: corpMatrix.discount_recurring_pct || 0,
         };
       }
 
@@ -650,6 +684,11 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
                 </div>
                 <p className="text-[11px] text-slate-500 mt-1.5">
                   Montos no incluyen IVA{matrixCurrency === 'BS' && rateNum > 0 ? ` · Tasa: Bs. ${rateNum.toFixed(2)}/$` : ''}.
+                  {(corpMatrix.discount_setup_pct > 0 || corpMatrix.discount_recurring_pct > 0) && (
+                    <span className="ml-1 font-semibold text-emerald-700" data-testid="matrix-discount-note">
+                      Montos con descuento aplicado ({[corpMatrix.discount_setup_pct > 0 && `Setup -${corpMatrix.discount_setup_pct}%`, corpMatrix.discount_recurring_pct > 0 && `Recurrentes -${corpMatrix.discount_recurring_pct}%`].filter(Boolean).join(', ')}).
+                    </span>
+                  )}
                 </p>
               </div>
             )}
@@ -677,7 +716,10 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
                       <tr className="border-b border-slate-100 hover:bg-slate-50" data-testid={`billing-row-${idx}`}>
                         <td className="px-3 py-2 text-slate-800 text-xs">{item.name}</td>
                         <td className="px-3 py-2 text-center text-slate-600 text-xs">{item.quantity}</td>
-                        <td className="px-3 py-2 text-right font-mono text-xs text-slate-800">${item.total_usd.toFixed(2)}</td>
+                        <td className="px-3 py-2 text-right font-mono text-xs text-slate-800">
+                          {item.gross_total_usd !== undefined && <span className="block text-[10px] text-slate-400 line-through">${item.gross_total_usd.toFixed(2)}</span>}
+                          ${item.total_usd.toFixed(2)}
+                        </td>
                         <td className="px-3 py-2 text-center text-xs text-slate-400 font-mono">{rateNum > 0 ? rateNum.toFixed(2) : '—'}</td>
                         <td className="px-3 py-2 text-right font-mono text-xs text-slate-800 whitespace-nowrap">
                           {costoUnitBs > 0 ? `Bs. ${costoUnitBs.toFixed(2)}` : '—'}
@@ -692,6 +734,22 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
                   })}
                 </tbody>
                 <tfoot>
+                  {discountUsd > 0.009 && (
+                    <>
+                      <tr className="bg-slate-50 border-t border-slate-200" data-testid="billing-gross-row">
+                        <td className="px-3 py-1.5 text-xs text-slate-600" colSpan={2}>Subtotal Bruto</td>
+                        <td className="px-3 py-1.5 text-right font-mono text-xs text-slate-600">${grossTotalUsd.toFixed(2)}</td>
+                        <td className="px-3 py-1.5" colSpan={2}></td>
+                        <td className="px-3 py-1.5 text-right font-mono text-xs text-slate-600 whitespace-nowrap">Bs. {(grossTotalUsd * rateNum).toFixed(2)}</td>
+                      </tr>
+                      <tr className="bg-emerald-50" data-testid="billing-discount-row">
+                        <td className="px-3 py-1.5 text-xs font-semibold text-emerald-700" colSpan={2}>Descuento Aplicado ({discount?.label})</td>
+                        <td className="px-3 py-1.5 text-right font-mono text-xs font-semibold text-emerald-700">-${discountUsd.toFixed(2)}</td>
+                        <td className="px-3 py-1.5" colSpan={2}></td>
+                        <td className="px-3 py-1.5 text-right font-mono text-xs font-semibold text-emerald-700 whitespace-nowrap">-Bs. {(discountUsd * rateNum).toFixed(2)}</td>
+                      </tr>
+                    </>
+                  )}
                   <tr className="bg-slate-50 border-t border-slate-200">
                     <td className="px-3 py-2 text-xs text-slate-700 font-semibold" colSpan={2}>
                       {isEquipmentQuote ? 'Subtotal (Equipos y Accesorios)' : (['GATEWAY', 'LINK_PAGO'].includes((quote?.quote_type || '').toUpperCase()) ? 'Subtotal (Conceptos PG)' : 'Subtotal (Setup + Productos)')}

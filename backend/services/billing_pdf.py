@@ -334,6 +334,19 @@ def generate_billing_pdf(quote: dict, client: dict, billing_instruction: dict, e
         ]))
         elements.append(t)
 
+    # Descuento aplicado (los montos de arriba ya son netos)
+    if float(billing_instruction.get('discount_usd') or 0) > 0:
+        elements.append(Spacer(1, 8))
+        elements.append(Paragraph(
+            f"Montos con descuento aplicado: {billing_instruction.get('discount_label') or ''} — Subtotal bruto "
+            f"${float(billing_instruction.get('gross_total_usd') or 0):,.2f}, descuento -${float(billing_instruction['discount_usd']):,.2f}.",
+            ParagraphStyle('DiscNote', parent=normal_style, textColor=colors.HexColor('#16A34A'), fontName='Helvetica-Bold')))
+    elif _bm and (float(_bm.get('discount_setup_pct') or 0) > 0 or float(_bm.get('discount_recurring_pct') or 0) > 0):
+        from services.corp_billing_matrix import discount_note
+        elements.append(Spacer(1, 8))
+        elements.append(Paragraph(discount_note(_bm.get('discount_setup_pct'), _bm.get('discount_recurring_pct')) + ".",
+            ParagraphStyle('DiscNote', parent=normal_style, textColor=colors.HexColor('#16A34A'), fontName='Helvetica-Bold')))
+
     # Payment proof note
     if billing_instruction.get('has_payment_proof'):
         elements.append(Spacer(1, 10))

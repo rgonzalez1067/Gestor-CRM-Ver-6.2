@@ -81,13 +81,29 @@ def compute_corp_billing_matrix(quote: dict, tipo_corp_map: Optional[dict] = Non
         else:
             setup_by_corp[col] += total
 
+    # Descuentos de la cotización: los montos de la matriz se presentan NETOS de descuento.
+    pct_setup = float(quote.get("descuento_setup") or quote.get("descuento") or 0)
+    pct_rec = float(quote.get("descuento_recurrente") or quote.get("descuento") or 0)
+    gross_setup, gross_rec = sum(setup_by_corp.values()), sum(recurring_by_corp.values())
+    for c in CORP_COLUMNS:
+        setup_by_corp[c] *= (1 - pct_setup / 100)
+        recurring_by_corp[c] *= (1 - pct_rec / 100)
     return {
+        "discount_setup_pct": pct_setup,
+        "discount_recurring_pct": pct_rec,
+        "setup_gross_usd": gross_setup,
+        "recurring_gross_usd": gross_rec,
         "columns": CORP_COLUMNS,
         "setup_by_corp": setup_by_corp,
         "recurring_by_corp": recurring_by_corp,
         "setup_total_usd": sum(setup_by_corp.values()),
         "recurring_total_usd": sum(recurring_by_corp.values()),
     }
+
+
+def discount_note(pct_setup, pct_rec) -> str:
+    parts = [f"{lbl} -{float(p):g}%" for lbl, p in (("Setup", pct_setup), ("Recurrentes", pct_rec)) if float(p or 0) > 0]
+    return f"Montos con descuento aplicado ({', '.join(parts)})" if parts else ""
 
 
 def _fmt(value_usd: float, currency: str, rate: float) -> str:
@@ -163,6 +179,9 @@ def build_corp_matrix_html(bm: dict) -> str:
     )
 
     rate_note = f" · Tasa: Bs. {rate:,.2f}/$" if currency == "BS" and rate else ""
+    disc = discount_note(bm.get("discount_setup_pct"), bm.get("discount_recurring_pct"))
+    if disc:
+        rate_note += f" · {disc}"
     return (
         "<div style='margin:18px 0'>"
         "<p style='margin:0 0 8px;font-size:13px;color:#00447C;font-weight:700;text-transform:uppercase;letter-spacing:.4px'>Instrucciones de Facturación</p>"

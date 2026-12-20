@@ -370,6 +370,8 @@ async def create_quote_with_pdf(data: QuoteCreateWithPDF, authorization: Optiona
                         pg_rc_data = rc
                     
                     pdf_request = TemplateQuotePDFRequest(
+                        patrocinador_tipo=getattr(data, "patrocinador_tipo", None),
+                        patrocinador_id=getattr(data, "patrocinador_id", None),
                         quote_type=data.quote_type or "GATEWAY",
                         link_pago_variant=data.link_pago_variant or "link_pago",
                         quote_number=quote_number,
@@ -1326,6 +1328,8 @@ async def regenerate_quote_pdf(quote_id: str, data: dict = {}, authorization: Op
         
         # Construir TemplateQuotePDFRequest desde datos almacenados
         pdf_request = TemplateQuotePDFRequest(
+            patrocinador_tipo=quote.get("patrocinador_tipo"),
+            patrocinador_id=quote.get("patrocinador_id"),
             cliente_nombre=client.get("legal_name") or client.get("fantasy_name") or "",
             cliente_rif=client.get("rif") or "",
             cliente_contacto=contact_name or "",
@@ -1373,6 +1377,7 @@ async def regenerate_quote_pdf(quote_id: str, data: dict = {}, authorization: Op
             cliente_sucursal=_regen_sucursal(quote, client),
         )
         await apply_sponsor_cover(pdf_request)
+        await _apply_sponsor_client(pdf_request)
         
         # Enriquecer tipo_corp
         await _enrich_tipo_corp_from_db(pdf_request)
@@ -1935,6 +1940,17 @@ async def apply_sponsor_cover(data: TemplateQuotePDFRequest):
         data.cover_parties = [("Banco", bank.get("name", "")), ("RIF", format_rif(bank.get("rif", "")))]
 
 
+async def _apply_sponsor_client(data: TemplateQuotePDFRequest):
+    """Patrocinio por Cliente: la carta (pág. 2) se dirige al cliente patrocinante."""
+    data.sponsor_client_name, data.sponsor_client_rif = "", ""
+    if data.cover_parties or (data.patrocinador_tipo or "").upper() != "CLIENTE" or not data.patrocinador_id:
+        return
+    sp = await db.clients.find_one({"client_id": data.patrocinador_id}, {"_id": 0, "legal_name": 1, "fantasy_name": 1, "rif": 1})
+    if sp:
+        data.sponsor_client_name = sp.get("legal_name") or sp.get("fantasy_name") or ""
+        data.sponsor_client_rif = format_rif(sp.get("rif") or "")
+
+
 async def _apply_greeting(data: TemplateQuotePDFRequest):
     from services.quote_scope import multirif_greeting
     if not data.cliente_saludo and len(data.multirif_distribution or []) > 1:
@@ -1991,6 +2007,7 @@ async def hydrate_pdf_request(data: TemplateQuotePDFRequest):
         data.cliente_address = ""
 
     await apply_sponsor_cover(data)
+    await _apply_sponsor_client(data)
 
     # --- Integrador ---
     if getattr(data, "integrator_id", None):
