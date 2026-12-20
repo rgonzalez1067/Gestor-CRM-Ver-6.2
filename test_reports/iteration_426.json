@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend-only check of the ApprovalBillingModal discount display (bug 3). CORP COT-2026-06-009-CORP: the corp-matrix-table shows net amounts: Setup $140.40 ($102.60 Derecho de Uso + $37.80 Apoyo Técnico), Recurrentes $106.54 ($54.81 + $51.73), TOTAL GENERAL $246.94. The matrix-discount-note reads 'Montos con descuento aplicado (Setup -10%, Recurrentes -10%).' With the 'Detalle por banco' toggle on, billing-consolidation-table is visible, gross amounts are struck through above net (e.g. $90.00 -> $81.00), and billing-gross-row ($191.40) and billing-discount-row (-$19.14, Setup -10%) are present. Subtotal is $172.26, IVA $27.56, TOTAL $199.82. PYME COT-2026-04-067-PYME (descuento_setup temporarily set to 10 in the DB): struck-through gross shown above net on every row, Subtotal Bruto $233.60, Descuento Aplicado (Setup -10%) -$23.36, Subtotal $210.24, IVA $33.64, TOTAL $243.88. Subtotal, IVA and total are computed on the net amount. The 'Personalizar Comunicación' dialog came up first and Continuar led to the modal. The modal was closed with Cancelar each time. No quote was approved.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "ApprovalBillingModal billing-consolidation-table", "issues": [
+        "When no exchange rate is loaded (rate 0), billing-gross-row and billing-discount-row show 'Bs. 0.00' / '-Bs. 0.00' while item rows show '—'. Small inconsistency.",
+        "Struck-through gross amount is 10px text-slate-400 on white, which is low contrast and hard to read.",
+        "Bank sub-rows (↳ Banco ...) show only the net amount with no gross reference. Acceptable, but users may not notice the discount there."
+      ]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: on CORP quotes with bank detail, the matrix Setup total ($140.40 net / $156.00 gross) differs from the consolidation subtotal ($172.26 net / $191.40 gross). The two views probably classify Setup vs product differently and this is likely pre-existing (not confirmed in code). Make sure users are not confused by the two different 'Setup' figures in the same modal.",
+    "Optional: show '—' instead of Bs. 0.00 in the gross/discount rows when the rate is 0; raise the contrast of the struck-through gross text."
+  ],
+  "critical_code_review_comments": [
+    "ApprovalBillingModal.jsx is about 800 lines (over the 700-line guideline); consider extracting the corp matrix and consolidation table into subcomponents.",
+    "quoteDiscount falls back to quote.descuento when descuento_setup is 0 or falsy (`descuento_setup || descuento`). Using `??` would be needed if an explicit 0 should override a legacy descuento."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100%"},
+  "seed_data_creation": "None. quo_92cc1829a021.descuento_setup was temporarily set to 10 and restored to 0 (verified). quo_b8ead274f3f8 remains Enviada with approved_at None.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login via API (qa.integradores admin) and set localStorage session_token/user. Row menu testid quote-actions-{quote_id} > menuitem 'Aprobación' > 'Personalizar Comunicación' dialog > Continuar > approval-billing-modal. Never click approval-submit-btn."
+}
