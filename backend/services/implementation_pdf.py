@@ -261,12 +261,26 @@ def generate_implementation_pdf(quote: dict, client: dict, contacts: list, branc
     economic_group = quote.get('economic_group') or 'Sin Grupo Económico'
     fantasy_name = quote.get('fantasy_name') or client.get('fantasy_name') or client_name
 
+    # Más de un RIF / Marca: no caben todos los beneficiarios -> referencia a la sección Multi-RIF.
+    _scope = quote.get("scope_tree") or []
+    _norm = lambda v: "".join(ch for ch in str(v or "") if ch.isalnum()).upper()
+    _rifs = {_norm(r.get("rif")) for r in _scope} | {_norm(r.get("rif")) for r in (quote.get("multirif_distribution") or [])}
+    _rifs.discard("")
+    _marcas = {r.get("marca_id") for r in _scope if r.get("marca_id")}
+    if len(_rifs) > 1 or len(_marcas) > 1:
+        _ref = "Ver Sección «Detalle de Tiendas y Sucursales (Multi-RIF)»"
+        razon, rif_txt = f"{len(_rifs)} Razones Sociales — {_ref}", f"Múltiples RIF — {_ref}"
+        marca_txt = (f"{len(_marcas)} Marcas — {_ref}" if len(_marcas) > 1
+                     else (next((r.get("marca_name") for r in _scope if r.get("marca_name")), None) or fantasy_name))
+    else:
+        razon, rif_txt, marca_txt = client_name, format_rif(client.get('rif', 'NO_APLICA')) or 'NO_APLICA', fantasy_name
+
     elements.append(_key_value_table([
         ("Tipo de Proyecto", tipo_display),
         ("Grupo Económico", economic_group),
-        ("Nombre del Comercio", client_name),
-        ("RIF", format_rif(client.get('rif', 'NO_APLICA')) or 'NO_APLICA'),
-        ("Nombre de Fantasía", fantasy_name),
+        ("Razón Social", razon),
+        ("RIF", rif_txt),
+        ("Marca o Nombre de Fantasía", marca_txt),
     ], styles))
     elements.append(Spacer(1, 14))
 
