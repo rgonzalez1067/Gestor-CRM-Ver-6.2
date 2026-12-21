@@ -153,7 +153,12 @@ class DynamicQuotePDFGenerator:
     def _cover_party_pairs(self):
         """Portada: patrocinante(s) Banco/Procesador si aplica; si no, el Cliente."""
         if self.data.cover_parties:
-            return [tuple(p) for p in self.data.cover_parties]
+            pairs = [tuple(p) for p in self.data.cover_parties]
+            # Patrocinada: además del patrocinante se muestra el Cliente beneficiario (nombre + RIF).
+            cli = (self.data.cliente_nombre or "").strip()
+            if cli and cli.lower() not in {str(p[1]).strip().lower() for p in pairs}:
+                pairs.append(("Cliente", cli, self.data.cliente_rif))
+            return pairs
         return [("Cliente", self.data.cliente_nombre), ("RIF", self.data.cliente_rif)]
 
 
