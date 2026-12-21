@@ -103,6 +103,7 @@ class TemplateQuotePDFRequest(BaseModel):
     patrocinador_id: Optional[str] = None
     sponsor_client_name: str = ""  # Cliente patrocinante (se resuelve en backend)
     sponsor_client_rif: str = ""
+    pg_tipo_corp_map: dict = {}  # concepto normalizado -> tipo_corp (PG Corporativo)
     # Segmento del cliente para determinar el tipo de PDF
     client_segment: str = "PYME"  # "PYME" o "CORP"
     # Cliente exento de IVA — suprime impuesto en cálculos del PDF y herencia a facturación
@@ -1470,7 +1471,15 @@ class DynamicQuotePDFGenerator:
         self.buffer.seek(0)
         return self.buffer
     
-    def _create_corp_financial_summary(self):
+    def _pg_corp_items(self):
+        """Payment Gateway Corporativo: conceptos de Setup como items con tipo_corp (catálogo Servicios)."""
+        from types import SimpleNamespace
+        from services.corp_billing_matrix import norm_concept
+        m = self.data.pg_tipo_corp_map or {}
+        return [SimpleNamespace(tipo_corp=m.get(norm_concept(i.get('concepto'))), cantidad_cajas=1, cantidad_bancos=1,
+                                tarifa=float(i.get('costo') or 0)) for i in (self.data.pg_setup_items or [])]
+
+    def _create_corp_financial_summary(self, setup_items=None, recurring_items=None):
         """Crear la tabla de Costos de Implementación agrupada por tipo_corp para clientes corporativos.
         Nueva Página 3: agrupa items en Setup y Recurrentes, con columnas por tipo_corp."""
         elements = []
@@ -1485,8 +1494,9 @@ class DynamicQuotePDFGenerator:
         # Recopilar todos los items con sus tipo_corp
         # NOTA: setup_items ya incluye additional_items con tarifa_setup > 0 (los fusiona el frontend)
         # NO añadir additional_items aquí para evitar doble conteo
-        all_setup = list(self.data.setup_items)
-        all_recurring = list(self.data.recurring_basic_items) + list(self.data.recurring_other_items) + list(self.data.production_items)
+        all_setup = list(self.data.setup_items) if setup_items is None else list(setup_items)
+        all_recurring = (list(self.data.recurring_basic_items) + list(self.data.recurring_other_items) + list(self.data.production_items)) \
+            if recurring_items is None else list(recurring_items)
         
         # Calcular totales por tipo_corp y tipo (setup/recurrente)
         setup_by_corp = {}
@@ -1673,10 +1683,15 @@ class DynamicQuotePDFGenerator:
         elements.append(Spacer(1, 8))
         
         nota_recurrente_style = ParagraphStyle('CorpNotaRec', fontName='Helvetica', fontSize=8, textColor=self.COLOR_TEXTO, leading=10)
-        elements.append(Paragraph(
-            "*El recurrente mes aplicará desde el momento que sean activadas las cajas registradoras",
-            nota_recurrente_style
-        ))
+        if (self.data.quote_type or '').upper() == 'GATEWAY':
+            elements.append(Paragraph(
+                "*Los costos recurrentes mensuales de Payment Gateway dependen del volumen transaccional "
+                "(ver sección Costos Recurrentes Mensuales).", nota_recurrente_style))
+        else:
+            elements.append(Paragraph(
+                "*El recurrente mes aplicará desde el momento que sean activadas las cajas registradoras",
+                nota_recurrente_style
+            ))
 
         # Corporativo: el descuento ya se refleja en el detalle ("Montos con descuento aplicado"); sin bloque resumen.
 
@@ -2077,6 +2092,12 @@ class DynamicQuotePDFGenerator:
             elements.append(table)
         
         elements.append(PageBreak())
+
+        # ==================== PÁGINA 3 (Corporativo): COSTOS DE IMPLEMENTACIÓN por Tipo Corp ====================
+        if (self.data.client_segment or '').upper() == 'CORP':
+            corp_elements, _, _ = self._create_corp_financial_summary(self._pg_corp_items(), [])
+            elements.extend(corp_elements)
+            elements.append(PageBreak())
         
         # ==================== PÁGINA 3: INVERSIÓN EN SETUP ====================
         elements.append(Paragraph("INVERSIÓN EN SETUP / ARRANQUE", self.styles['SeccionHeader']))

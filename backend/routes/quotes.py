@@ -390,7 +390,10 @@ async def create_quote_with_pdf(data: QuoteCreateWithPDF, authorization: Optiona
                         include_tokenizador=bool(data.include_tokenizador),
                         include_link_pago=bool(data.include_link_pago),
                         lp_standalone=bool(data.lp_standalone),
+                        client_segment=await _resolve_client_segment(data.client_id, data.quote_type or "GATEWAY", data.client_segment or "PYME"),
                     )
+                    await _apply_sponsor_client(pdf_request)
+                    await _apply_pg_tipo_corp(pdf_request)
                     
                     logo_path = None
                     logo_file = UPLOADS_DIR / "logo.png"
@@ -1378,6 +1381,7 @@ async def regenerate_quote_pdf(quote_id: str, data: dict = {}, authorization: Op
         )
         await apply_sponsor_cover(pdf_request)
         await _apply_sponsor_client(pdf_request)
+        await _apply_pg_tipo_corp(pdf_request)
         
         # Enriquecer tipo_corp
         await _enrich_tipo_corp_from_db(pdf_request)
@@ -1940,6 +1944,15 @@ async def apply_sponsor_cover(data: TemplateQuotePDFRequest):
         data.cover_parties = [("Banco", bank.get("name", "")), ("RIF", format_rif(bank.get("rif", "")))]
 
 
+async def _apply_pg_tipo_corp(data: TemplateQuotePDFRequest):
+    """PG Corporativo: mapa concepto -> tipo_corp desde el catálogo de Servicios."""
+    if (data.quote_type or "").upper() != "GATEWAY" or (data.client_segment or "").upper() != "CORP":
+        return
+    from services.corp_billing_matrix import norm_concept
+    svcs = await db.services.find({"tipo_corp": {"$nin": [None, ""]}}, {"_id": 0, "name": 1, "tipo_corp": 1}).to_list(None)
+    data.pg_tipo_corp_map = {norm_concept(x["name"]): x["tipo_corp"] for x in svcs}
+
+
 async def _apply_sponsor_client(data: TemplateQuotePDFRequest):
     """Patrocinio por Cliente: la carta (pág. 2) se dirige al cliente patrocinante."""
     data.sponsor_client_name, data.sponsor_client_rif = "", ""
@@ -2008,6 +2021,7 @@ async def hydrate_pdf_request(data: TemplateQuotePDFRequest):
 
     await apply_sponsor_cover(data)
     await _apply_sponsor_client(data)
+    await _apply_pg_tipo_corp(data)
 
     # --- Integrador ---
     if getattr(data, "integrator_id", None):

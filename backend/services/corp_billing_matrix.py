@@ -14,11 +14,18 @@ Se comparte entre el modal de aprobación (vía endpoint), el cuerpo HTML del
 correo a Administración y el PDF de Cálculos Definitivos, para garantizar que
 las tres superficies muestren exactamente la misma data que visó el aprobador.
 """
+import unicodedata
 from typing import Optional
 
 CORP_COLUMNS = ["Derecho de Uso", "Infraestructura", "Apoyo Técnico", "Soporte y Monitoreo"]
 
-_ELIGIBLE_TYPES = {"VPOS", "VPOS_MULTIRIF", "MPOS", "FAST_TRACK"}
+_ELIGIBLE_TYPES = {"VPOS", "VPOS_MULTIRIF", "MPOS", "FAST_TRACK", "GATEWAY"}
+
+
+def norm_concept(name) -> str:
+    """Nombre de concepto sin acentos/mayúsculas/espacios extra (match con catálogo de Servicios)."""
+    t = unicodedata.normalize("NFKD", str(name or "")).encode("ascii", "ignore").decode()
+    return " ".join(t.lower().split())
 
 
 def is_corp_matrix_eligible(quote: dict) -> bool:
@@ -64,14 +71,20 @@ def compute_corp_billing_matrix(quote: dict, tipo_corp_map: Optional[dict] = Non
     recurring_by_corp = {c: 0.0 for c in CORP_COLUMNS}
     col_lookup = {c.lower().strip(): c for c in CORP_COLUMNS}
 
+    norm_map = {norm_concept(k): v for k, v in tipo_corp_map.items()}
+    if (quote.get("quote_type") or "").upper() == "GATEWAY":
+        # Payment Gateway: Setup = conceptos pg_setup_items clasificados por tipo_corp del catálogo.
+        for it in (quote.get("pg_setup_items") or []):
+            col = col_lookup.get((norm_map.get(norm_concept(it.get("concepto"))) or "").lower().strip())
+            if col:
+                setup_by_corp[col] += float(it.get("costo") or 0)
     for s in (quote.get("services") or []):
         total = _item_total_usd(s)
         if total == 0:
             continue
         tc = (s.get("tipo_corp") or "").strip()
         if not tc:
-            name = (s.get("item_name") or s.get("name") or "").lower().strip()
-            tc = tipo_corp_map.get(name, "")
+            tc = norm_map.get(norm_concept(s.get("item_name") or s.get("name")), "")
         col = col_lookup.get(tc.lower().strip()) if tc else None
         if not col:
             continue
