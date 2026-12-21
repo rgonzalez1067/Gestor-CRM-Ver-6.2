@@ -1622,7 +1622,10 @@ class DynamicQuotePDFGenerator:
             row_recurring.append(Paragraph(f"${show_total_rec / total_cajas:,.2f}", cell_style))
             row_total.append(Paragraph("<b>-</b>", ParagraphStyle('CorpUnitTotal', fontName='Helvetica-Bold', fontSize=9, textColor=colors.white, alignment=1)))
 
-        table_data = [row_header, row_subheader, row_setup, row_recurring, row_total]
+        # Payment Gateway: sin línea de Recurrentes (dependen del volumen transaccional).
+        is_pg = (self.data.quote_type or '').upper() == 'GATEWAY'
+        table_data = [row_header, row_subheader, row_setup] + ([] if is_pg else [row_recurring]) + [row_total]
+        ti = len(table_data) - 1
 
         col_widths = [76, 72, 84, 70, 72, 62, 72] if unit_mode else [78, 82, 82, 88, 88, 72]
         table = Table(table_data, colWidths=col_widths)
@@ -1648,11 +1651,11 @@ class DynamicQuotePDFGenerator:
             ('BACKGROUND', (0, 3), (-1, 3), colors.white),
 
             # Total row
-            ('BACKGROUND', (0, 4), (-1, 4), colors.HexColor("#1E293B")),
-            ('TEXTCOLOR', (0, 4), (-1, 4), colors.white),
+            ('BACKGROUND', (0, ti), (-1, ti), colors.HexColor("#1E293B")),
+            ('TEXTCOLOR', (0, ti), (-1, ti), colors.white),
             # Highlight grand total cell in yellow (col 5)
-            ('BACKGROUND', (5, 4), (5, 4), COLOR_AMARILLO),
-            ('TEXTCOLOR', (5, 4), (5, 4), colors.HexColor("#1E293B")),
+            ('BACKGROUND', (5, ti), (5, ti), COLOR_AMARILLO),
+            ('TEXTCOLOR', (5, ti), (5, ti), colors.HexColor("#1E293B")),
         ] + ([('SPAN', (6, 0), (6, 1)), ('BACKGROUND', (6, 0), (6, 1), self.COLOR_AZUL)] if unit_mode else []) + [
 
             # Grid
@@ -1683,11 +1686,7 @@ class DynamicQuotePDFGenerator:
         elements.append(Spacer(1, 8))
         
         nota_recurrente_style = ParagraphStyle('CorpNotaRec', fontName='Helvetica', fontSize=8, textColor=self.COLOR_TEXTO, leading=10)
-        if (self.data.quote_type or '').upper() == 'GATEWAY':
-            elements.append(Paragraph(
-                "*Los costos recurrentes mensuales de Payment Gateway dependen del volumen transaccional "
-                "(ver sección Costos Recurrentes Mensuales).", nota_recurrente_style))
-        else:
+        if not is_pg:
             elements.append(Paragraph(
                 "*El recurrente mes aplicará desde el momento que sean activadas las cajas registradoras",
                 nota_recurrente_style

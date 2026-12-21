@@ -77,7 +77,7 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
   const [rateLookupStatus, setRateLookupStatus] = useState('idle'); // idle | loading | found | not_found | manual
   const [manualRateMode, setManualRateMode] = useState(false);
   const [corpMatrix, setCorpMatrix] = useState(null); // {eligible, columns, setup_by_corp, recurring_by_corp}
-  const [matrixRowMode, setMatrixRowMode] = useState('both'); // both | setup | recurring
+  const [matrixRowModeSel, setMatrixRowMode] = useState('both'); // both | setup | recurring
   const [matrixCurrency, setMatrixCurrency] = useState('USD'); // USD | BS
   const [tokenizadorLine, setTokenizadorLine] = useState(null); // {applies, concepto, monto_usd}
   const [showBankDetail, setShowBankDetail] = useState(true);
@@ -85,6 +85,9 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
   const approvalFileRef = useRef(null);
 
   const quote = useMemo(() => quotes?.find(q => q.quote_id === quoteId), [quotes, quoteId]);
+  // Payment Gateway: la matriz solo muestra Setup (recurrentes dependen del volumen transaccional).
+  const isPgQuote = (quote?.quote_type || '').toUpperCase() === 'GATEWAY';
+  const matrixRowMode = isPgQuote ? 'setup' : matrixRowModeSel;
   const isEquipmentQuote = quote?.quote_category === 'equipment';
   const isRepairQuote = quote?.quote_category === 'repair';
 
@@ -624,7 +627,7 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
               <div className="mb-4" data-testid="corp-billing-matrix">
                 {/* Toggles */}
                 <div className="flex flex-wrap items-center gap-4 mb-3">
-                  <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-1">
+                  {!isPgQuote && <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-1">
                     {[['both', 'Ambas'], ['setup', 'Solo Setup'], ['recurring', 'Solo Recurrente']].map(([val, lbl]) => (
                       <button
                         key={val}
@@ -633,7 +636,7 @@ export function ApprovalBillingModal({ open, onClose, onSuccess, quoteId, quotes
                         data-testid={`matrix-rowmode-${val}`}
                       >{lbl}</button>
                     ))}
-                  </div>
+                  </div>}
                   <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-1">
                     {[['USD', '$ Dólares'], ['BS', 'Bs. Bolívares']].map(([val, lbl]) => (
                       <button
