@@ -178,9 +178,9 @@ export const EntityTemplatesConfig = ({
                       <Button variant="ghost" size="sm" onClick={() => openEditTemplate(tpl)} className="h-7 w-7 p-0">
                         <Pencil className="w-3.5 h-3.5 text-slate-400" />
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => deleteTemplate(tpl)} className="h-7 w-7 p-0">
+                      {canDeleteDocs && <Button variant="ghost" size="sm" onClick={() => deleteTemplate(tpl)} className="h-7 w-7 p-0" data-testid={`entity-tpl-delete-${tpl.template_id}`}>
                         <Trash2 className="w-3.5 h-3.5 text-slate-400 hover:text-rose-500" />
-                      </Button>
+                      </Button>}
                     </div>
                   </div>
                   {allowFusion && (tpl.tipo_plantilla === 'FUSION'

@@ -5141,3 +5141,4 @@ Lint OK (JS). Backend sin cambios (reusa `/inbox/me/summary`).
 - PG Corp (Dic 2026): sin fila Recurrentes en Costos de Implementación (PDF) ni en matriz de aprobación (isPgQuote fuerza row_mode setup).
 - Portada patrocinada (Dic 2026): _cover_party_pairs agrega fila 'Cliente' (nombre + RIF) tras el patrocinante Banco/Procesador en todas las cotizaciones (PG y VPOS).
 - Permisos especiales (Dic 2026): integradores:eliminar_documentos / clientes:eliminar_documentos (permissions_catalog) para borrar documentos de biblioteca en Plantillas y Documentos (DELETE /entity-documents/{id} contexto INTEGRADORES, /client-documents/{id}); auditoría document_deleted en audit_trails; botones gated canDeleteDocs.
+- (Dic 2026) Mismos permisos eliminar_documentos cubren plantillas de correo (DELETE /email-templates/{id}) con context INTEGRADORES/CLIENTES; NUEVOS_PRODUCTOS solo admin; otros contextos sin cambio. Papelera de plantillas gated.

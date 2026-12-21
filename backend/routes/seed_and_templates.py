@@ -1025,8 +1025,19 @@ async def delete_email_template(template_id: str, authorization: Optional[str] =
     el código. Para poder 'eliminarlas' se registra una lápida (tombstone) en
     `deleted_default_templates` para que `get_email_templates` deje de incluirlas.
     """
-    await get_current_user(authorization)
+    current_user = await get_current_user(authorization)
+    # Plantillas de Integradores/Clientes/Productos: solo Admin o función especial del módulo.
+    tpl = await db.email_templates.find_one({"template_id": template_id}, {"_id": 0, "context": 1, "name": 1})
+    ctx = (tpl or {}).get("context")
+    flag = {"INTEGRADORES": "integradores:eliminar_documentos", "CLIENTES": "clientes:eliminar_documentos",
+            "NUEVOS_PRODUCTOS": None}.get(ctx, "")
+    if ctx in ("INTEGRADORES", "CLIENTES", "NUEVOS_PRODUCTOS") and current_user.get("role") != "admin" \
+            and not (flag and flag in (current_user.get("special_permissions") or [])):
+        raise HTTPException(status_code=403, detail="No tiene permiso para eliminar plantillas")
     result = await db.email_templates.delete_one({"template_id": template_id})
+    if result.deleted_count > 0 and ctx:
+        from routes.entity_communications import _audit_doc_delete
+        await _audit_doc_delete(current_user, "email_templates", {"document_id": template_id, "name": tpl.get("name"), "context": ctx})
     if result.deleted_count > 0:
         return {"message": "Plantilla eliminada exitosamente", "template_id": template_id}
 
