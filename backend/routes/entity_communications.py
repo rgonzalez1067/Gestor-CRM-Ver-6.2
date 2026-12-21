@@ -208,12 +208,14 @@ async def upload_entity_document(
 @router.delete("/entity-documents/{document_id}")
 async def delete_entity_document(document_id: str, authorization: Optional[str] = Header(None)):
     current_user = await get_current_user(authorization)
-    if current_user.get("role") != "admin":
-        raise HTTPException(status_code=403, detail="Solo administradores pueden eliminar documentos")
-
     doc = await db.entity_documents.find_one({"document_id": document_id}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Documento no encontrado")
+    allowed = current_user.get("role") == "admin" or (
+        doc.get("context") == "INTEGRADORES"
+        and "integradores:eliminar_documentos" in (current_user.get("special_permissions") or []))
+    if not allowed:
+        raise HTTPException(status_code=403, detail="No tiene permiso para eliminar documentos")
 
     file_path = f"/app/backend{doc.get('url', '')}"
     if os.path.exists(file_path):
@@ -223,6 +225,7 @@ async def delete_entity_document(document_id: str, authorization: Optional[str] 
             pass
 
     await db.entity_documents.delete_one({"document_id": document_id})
+    await _audit_doc_delete(current_user, "entity_documents", doc)
     return {"message": "Documento eliminado"}
 
 
@@ -1004,3 +1007,12 @@ async def preview_new_product_email(product_id: str, body: dict, authorization: 
         "subject": _render_vars(body.get("subject", ""), variables),
         "message": _render_vars(body.get("message", ""), variables),
     }
+
+
+async def _audit_doc_delete(user: dict, collection: str, doc: dict):
+    await db.audit_trails.insert_one({
+        "audit_id": f"aud_{uuid.uuid4().hex[:12]}", "action": "document_deleted", "entity_type": collection,
+        "entity_id": doc.get("document_id"), "details": {"name": doc.get("name") or doc.get("filename"), "context": doc.get("context")},
+        "user_id": user.get("user_id"), "user_name": user.get("name"), "user_email": user.get("email"),
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    })

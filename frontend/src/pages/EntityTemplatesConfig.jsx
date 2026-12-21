@@ -38,6 +38,7 @@ export const EntityTemplatesConfig = ({
   const zoneRef = useRef('body');
   const { user: currentUser } = usePermission(permissionKey);
   const isAdmin = currentUser?.role === 'admin';
+  const canDeleteDocs = isAdmin || (context === 'INTEGRADORES' && (currentUser?.special_permissions || []).includes('integradores:eliminar_documentos'));
 
   const [activeTab, setActiveTab] = useState('plantillas');
   const [templates, setTemplates] = useState([]);
@@ -308,8 +309,8 @@ export const EntityTemplatesConfig = ({
                   <Button variant="ghost" size="sm" onClick={() => downloadEntityDocument(doc)} className="h-8 w-8 p-0 text-slate-400 hover:text-emerald-600 shrink-0" title="Descargar documento" data-testid={`entity-doc-download-${doc.document_id}`}>
                     <Download className="w-4 h-4" />
                   </Button>
-                  {isAdmin && (
-                    <Button variant="ghost" size="sm" onClick={() => deleteDocument(doc)} className="h-8 w-8 p-0 text-slate-300 hover:text-rose-500 shrink-0" title="Eliminar documento">
+                  {canDeleteDocs && (
+                    <Button variant="ghost" size="sm" onClick={() => deleteDocument(doc)} className="h-8 w-8 p-0 text-slate-300 hover:text-rose-500 shrink-0" title="Eliminar documento" data-testid={`entity-doc-delete-${doc.document_id}`}>
                       <Trash2 className="w-4 h-4" />
                     </Button>
                   )}

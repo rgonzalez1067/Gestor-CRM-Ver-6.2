@@ -17,6 +17,7 @@ export const ClientTemplatesConfig = () => {
   const navigate = useNavigate();
   const { user: currentUser } = usePermission('clientes');
   const isAdmin = currentUser?.role === 'admin';
+  const canDeleteDocs = isAdmin || (currentUser?.special_permissions || []).includes('clientes:eliminar_documentos');
 
   const [activeTab, setActiveTab] = useState('plantillas');
   // Templates
@@ -220,8 +221,8 @@ export const ClientTemplatesConfig = () => {
                     <p className="text-sm font-semibold text-slate-800 truncate">{doc.name}</p>
                     <p className="text-[10px] text-slate-400 truncate">{doc.filename} | {doc.category}</p>
                   </div>
-                  {isAdmin && (
-                    <Button variant="ghost" size="sm" onClick={() => deleteDocument(doc)} className="text-slate-300 hover:text-rose-500">
+                  {canDeleteDocs && (
+                    <Button variant="ghost" size="sm" onClick={() => deleteDocument(doc)} className="text-slate-300 hover:text-rose-500" data-testid={`client-doc-delete-${doc.document_id}`}>
                       <Trash2 className="w-4 h-4" />
                     </Button>
                   )}

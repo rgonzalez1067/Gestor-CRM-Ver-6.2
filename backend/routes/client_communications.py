@@ -74,8 +74,8 @@ async def upload_client_document(
 async def delete_client_document(document_id: str, authorization: Optional[str] = Header(None)):
     """Elimina un documento de comunicación."""
     current_user = await get_current_user(authorization)
-    if current_user.get("role") != "admin":
-        raise HTTPException(status_code=403, detail="Solo administradores pueden eliminar documentos")
+    if current_user.get("role") != "admin" and "clientes:eliminar_documentos" not in (current_user.get("special_permissions") or []):
+        raise HTTPException(status_code=403, detail="No tiene permiso para eliminar documentos")
 
     doc = await db.client_documents.find_one({"document_id": document_id}, {"_id": 0})
     if not doc:
@@ -87,6 +87,8 @@ async def delete_client_document(document_id: str, authorization: Optional[str] 
         os.remove(file_path)
 
     await db.client_documents.delete_one({"document_id": document_id})
+    from routes.entity_communications import _audit_doc_delete
+    await _audit_doc_delete(current_user, "client_documents", doc)
     return {"message": "Documento eliminado"}
 
 
