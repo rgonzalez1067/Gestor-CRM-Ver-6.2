@@ -464,6 +464,8 @@ async def project_progress_report_pdf(
 
     pdf_bytes = weasyprint.HTML(string=html_with_page_header(html, "Reporte de Avance del Proyecto")).write_pdf()
     filename = f"avance_{(header.get('project_number') or 'proyecto')}_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M')}.pdf"
+    # Emitir el Reporte de Avance es una acción de interacción válida: reinicia el semáforo SLA.
+    await db.projects.update_one({"project_id": project_id}, {"$set": {"last_qualified_activity_at": datetime.now(timezone.utc).isoformat()}})
     return StreamingResponse(
         io.BytesIO(pdf_bytes),
         media_type="application/pdf",

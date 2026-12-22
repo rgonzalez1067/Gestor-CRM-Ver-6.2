@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from typing import Optional
 
 from config import db
@@ -129,6 +130,24 @@ def stage_entered_at(project: dict) -> Optional[datetime]:
     return primary or _parse_dt(project.get("created_at"))
 
 
+VE_TZ = ZoneInfo("America/Caracas")
+
+
+def ve_date(dt: datetime):
+    """Fecha calendario en hora de Venezuela (evita contar un día extra tras las 8 p. m.)."""
+    return dt.astimezone(VE_TZ).date()
+
+
+def sla_business_days(project: dict, now: Optional[datetime], holiday_sets: tuple) -> int:
+    """Días hábiles transcurridos desde la referencia SLA del proyecto (fechas en hora VE)."""
+    ref = sla_reference_date(project)
+    if not ref:
+        return 0
+    from services.business_calendar import business_days_between
+    specific, recurring = holiday_sets
+    return business_days_between(ve_date(ref), ve_date(now or datetime.now(timezone.utc)), specific, recurring)
+
+
 def sla_reference_date(project: dict) -> Optional[datetime]:
     """Fecha de referencia para el semáforo SLA.
 
@@ -139,10 +158,11 @@ def sla_reference_date(project: dict) -> Optional[datetime]:
       `last_qualified_activity_at`. La bitácora NO reinicia el semáforo.
     """
     entered = stage_entered_at(project)
-    if project.get("status") == "En Gestión":
-        qualified = _parse_dt(project.get("last_qualified_activity_at"))
-        if qualified and (entered is None or qualified > entered):
-            entered = qualified
+    # Acción de interacción válida (correo a Cliente/Banco, avance en matriz, reporte de
+    # avance) reinicia el contador en cualquier etapa activa, si ocurrió dentro de la etapa.
+    qualified = _parse_dt(project.get("last_qualified_activity_at"))
+    if qualified and (entered is None or qualified > entered):
+        entered = qualified
     # Normalización "Al día" con evidencia en bitácora: reinicia el conteo.
     reset = _parse_dt(project.get("sla_reset_at"))
     if reset and (entered is None or reset > entered):
@@ -170,15 +190,12 @@ async def evaluate_project(project: dict, config: dict, now: Optional[datetime] 
     stage = STATUS_TO_STAGE.get(status)
     if not stage:
         return None
-    entered = sla_reference_date(project)
-    if not entered:
+    if not sla_reference_date(project):
         return None
     if holiday_sets is None:
         from services.business_calendar import get_holiday_sets
         holiday_sets = await get_holiday_sets()
-    specific, recurring = holiday_sets
-    from services.business_calendar import business_days_between
-    days = business_days_between(entered.date(), now.date(), specific, recurring)
+    days = sla_business_days(project, now, holiday_sets)
     thresholds = (config.get("stages") or {}).get(stage, DEFAULT_THRESHOLDS[stage])
     color = compute_color(days, thresholds)
     return {"stage": stage, "days": days, "color": color, "thresholds": thresholds}
@@ -327,6 +344,13 @@ async def run_sla_evaluation(force_dispatch: bool = False) -> dict:
             action_id = f"sla_delay_{res['stage']}"
 
         if action_id:
+            # Revalidar con datos frescos: si hubo actividad durante la evaluación, no alertar.
+            fresh = await db.projects.find_one({"project_id": project["project_id"]}, {"_id": 0})
+            fres = await evaluate_project(fresh, config, datetime.now(timezone.utc), holiday_sets) if fresh else None
+            if not fres or fres["color"] != new_color:
+                await db.projects.update_one({"project_id": project["project_id"]},
+                                             {"$set": {"sla_color": (fres or {}).get("color"), "sla_days": (fres or {}).get("days")}})
+                continue
             out = await dispatch_sla_action(action_id, project)
             if out.get("sent_count"):
                 dispatched += out["sent_count"]

@@ -32,8 +32,8 @@ def _fmt(d: Optional[str]) -> str:
 
 async def _rows(user: dict, implementador: str, generador: str, desde: str, hasta: str, tipo: str, estatus: str, nivel: str = ""):
     from routes.projects import _build_project_visibility_query
-    from services.business_calendar import business_days_between, get_holiday_sets
-    from services.project_sla_engine import DEFAULT_THRESHOLDS, sla_reference_date
+    from services.business_calendar import get_holiday_sets
+    from services.project_sla_engine import DEFAULT_THRESHOLDS, sla_business_days
 
     q = await _build_project_visibility_query(user)
     projects = await db.projects.find(q, {"_id": 0, "notification_history": 0, "status_history": 0}).to_list(5000)
@@ -58,8 +58,7 @@ async def _rows(user: dict, implementador: str, generador: str, desde: str, hast
             continue
         if estatus and p.get("status") != estatus:
             continue
-        ref = sla_reference_date(p)
-        days = business_days_between(ref.date(), today, specific, recurring) if ref else 0
+        days = sla_business_days(p, None, (specific, recurring))
         th = {**DEFAULT_THRESHOLDS.get(_stage(p), {}), **(cfg.get(_stage(p)) or {})}
         level = "al_dia" if p.get("status") in FINISHED else "critico" if days >= int(th.get("delay_days", 4)) \
             else "medio" if days >= int(th.get("warning_days", 2)) else "al_dia"

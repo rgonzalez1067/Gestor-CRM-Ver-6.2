@@ -239,7 +239,7 @@ async def get_projects(authorization: Optional[str] = Header(None)):
     # sin un GET adicional por proyecto.
     from services.project_pvv import compute_project_pvv, compute_project_metrics
     from services.business_calendar import get_holiday_sets, business_days_between
-    from services.project_sla_engine import sla_reference_date
+    from services.project_sla_engine import sla_business_days
     specific, recurring = await get_holiday_sets()
     today = datetime.now(timezone.utc).date()
     # Enriquecer con Nombre Jurídico y Grupo Económico del cliente para que el
@@ -261,8 +261,7 @@ async def get_projects(authorization: Optional[str] = Header(None)):
         p["operational_metrics"] = compute_project_metrics(p)
         # Días HÁBILES desde la referencia SLA. En 'En Gestión' la referencia se
         # reinicia solo con acciones de interacción válidas (correo/avance matriz).
-        entered = sla_reference_date(p)
-        p["business_days_in_state"] = business_days_between(entered.date(), today, specific, recurring) if entered else 0
+        p["business_days_in_state"] = sla_business_days(p, None, (specific, recurring))
         # Cuenta regresiva (días HÁBILES) hasta la fecha estimada de entrada en
         # producción comprometida por el cliente. El panel muestra el aviso solo
         # cuando faltan <= 5 días hábiles (lo decide el frontend con este valor).
